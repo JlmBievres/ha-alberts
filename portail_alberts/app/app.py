@@ -18,7 +18,7 @@ import guide
 import ha
 import maison
 
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 ICI = Path(__file__).parent
 STATIC = ICI / "static"
 maison.DEMO = os.environ.get("DEMO") == "1"
@@ -116,7 +116,9 @@ class Handler(BaseHTTPRequestHandler):
                 "erreur_ha": maison.CACHE["erreur"], "nb_entites_ha": len(maison.CACHE["etats"]),
                 "entites_absentes": [e for e in ids if e not in maison.CACHE["etats"]],
                 "entites_indisponibles": [e for e in ids if maison.etat(e) == "unavailable"],
-                "guide": dict(guide.ETAT)})
+                "guide": dict(guide.ETAT),
+                "conso24": {"compteurs_lus": sum(1 for v in maison.CONSO24["valeurs"].values() if v is not None),
+                            "erreur": maison.CONSO24["erreur"]}})
         self._envoyer(404, {"erreur": "introuvable"})
 
     def _json_calcul(self, f):

@@ -44,6 +44,7 @@ const P = {
   soleil: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
   feuille: 'M5 19c0-9 6-14 15-14 0 9-5 15-14 15M5 19l8-8',
   flocon: 'M12 2v20M4 6l16 12M20 6L4 18M9 3l3 3 3-3M9 21l3-3 3 3',
+  eclair: 'M13 3 5 14h6l-1 7 8-11h-6z',
   info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8h.01',
 };
 const ic = (n, t = 22, c = 'currentColor', w = 2) =>
@@ -206,8 +207,23 @@ function accueil() {
   const dehors = `Dehors ${x.t ? esc(x.t) + ' °C' : '—'}${x.h ? ' · ' + esc(x.h) : ''}<br>${x.gel ? `risque de gel ${x.gel} %` : esc((x.condition || '').toLowerCase())}`;
   return `<header class="bandeau grand"><div><span class="sur">Montgenèvre · Hautes-Alpes</span><h1>Bienvenue aux Alberts</h1></div>
     <span class="droite" style="text-shadow:0 1px 2px rgba(0,0,0,.25)">${dehors}</span></header>
-    ${E.veille ? bandeVeille() : ''}${chauffageMaison()}
+    ${E.veille ? bandeVeille() : ''}${etatMaison()}${chauffageMaison()}
     <div class="grille g5">${E.pieces.map(cartePiece).join('')}</div>`;
+}
+// État de la maison (lecture seule) : WiFi et portes d'entrée
+function etatMaison() {
+  const E = S.etat, t = [];
+  const tuile = (href, icone, coul, titre, etat, detail, alerte) =>
+    `<a class="etat-tuile${alerte ? ' alerte' : ''}" href="${href}">${ic(icone, 24, coul, 2.2)}<span><small>${esc(titre)}</small><b style="color:${coul}">${esc(etat)}</b>${detail ? `<small>${esc(detail)}</small>` : ''}</span></a>`;
+  if (E.wifi) {
+    const w = E.wifi, c = w.etat === 'on' ? '#2F6B4F' : w.etat === 'off' ? '#B4561A' : '#56656F';
+    t.push(tuile(toutesFiches(S.guide).some(f => f.id === 'wifi') ? '#/guide/wifi' : '#/prises', 'wifi', c, 'WiFi', w.texte, w.detail, w.etat === 'off'));
+  }
+  (E.portes || []).forEach(p => {
+    const o = p.etat === 'ouverte', c = o ? '#B4561A' : p.etat === 'inconnu' ? '#56656F' : '#2F6B4F';
+    t.push(tuile('#/piece/' + encodeURIComponent(p.piece), 'porte', c, p.nom, o ? 'Ouverte' : p.etat === 'inconnu' ? 'État inconnu' : 'Fermée', '', o));
+  });
+  return t.length ? `<section class="etat-maison" aria-label="État de la maison">${t.join('')}</section>` : '';
 }
 const DIAG = { chauffe: ['#FDE8D7', '#8A3E0E'], ok: ['#E4F1EA', '#2F6B4F'], panne: ['#B4561A', '#FFFFFF'], eco: ['#EEF1F3', '#3E4C56'],
   horsgel: ['#F1F5FA', '#234A75'], arret: ['#EEF1F3', '#56656F'], ko: ['#B4561A', '#FFFFFF'] };
@@ -218,7 +234,12 @@ function ligneChauffage(p) {
   if (c.type === 'poele') return `<span class="ligne-ch">${ic('flamme', 16, '#7A4E24')}<b>Poêle</b>${pastille(c.libelle, c.etat === 'on' ? DIAG.chauffe : DIAG.arret)}</span>`;
   if (c.type === 'non_pilote') return `<span class="ligne-ch">${ic('chauffage', 16, '#3A6EA5')}<b>Radiateur</b>${pastille('Non piloté', DIAG.horsgel)}</span>`;
   const court = { chauffe: 'Chauffe', ok: c.libelle, panne: 'Ne chauffe pas', eco: 'Éco', horsgel: 'Hors-gel', arret: 'Arrêt', ko: 'Ne répond pas' }[c.diag];
-  return `<span class="ligne-ch">${ic('chauffage', 16, '#3A6EA5')}<b>Radiateur</b>${pastille(court, DIAG[c.diag] || DIAG.arret)}</span>`;
+  return `<span class="ligne-ch">${ic('chauffage', 16, '#3A6EA5')}<b>Radiateur</b>${pastille(court, DIAG[c.diag] || DIAG.arret)}</span>${ligneConso(p)}`;
+}
+function ligneConso(p) {
+  const k = p.chauffage_conso;
+  if (!k || (k.w === null && k.kwh24 === null)) return '';
+  return `<span class="ligne-ch conso">${ic('eclair', 16, '#8A6A00', 2.2)}<span><b>${k.w === null ? '—' : esc(k.w) + ' W'}</b> · ${k.kwh24 === null ? '— kWh' : esc(k.kwh24) + ' kWh'} <span class="doux">sur 24 h</span></span></span>`;
 }
 const ICONE_INFO = { goutte: 'goutte', vent: 'vent', thermo: 'chauffage' };
 function lignesInfos(p) {
@@ -312,7 +333,13 @@ function carteRadiateur(p) {
   return `<section class="carte radiateur"><div class="ligne" style="flex-wrap:wrap"><h2 style="flex:1;margin:0">Chauffage</h2>${pastille(c.etat, DIAG[c.diag] || DIAG.arret).replace('class="pastille"', 'class="pastille grande"')}${aide(p.guide.chauffage)}</div>
     ${c.panne ? `<div class="important" style="margin-top:10px"><b>La pièce reste froide.</b> Vérifiez que le radiateur est en mode piloté (pictogramme maison) et que sa consigne est assez haute. Touchez ⓘ pour la marche à suivre.</div>` : ''}
     <div class="modes6">${c.modes.map(m => `<button class="${m.valeur === c.mode ? 'on' : ''}" aria-pressed="${m.valeur === c.mode}" data-a='${attrJ({ type: 'mode', piece: p.id, valeur: m.valeur })}'><b>${esc(m.libelle)}</b><span>${esc(m.sous)}</span></button>`).join('')}</div>
-    ${c.aide ? `<p class="explic">${esc(c.aide)}</p>` : ''}</section>`;
+    ${c.aide ? `<p class="explic">${esc(c.aide)}</p>` : ''}${blocConso(p)}</section>`;
+}
+function blocConso(p) {
+  const k = p.chauffage_conso;
+  if (!k) return '';
+  return `<div class="conso-radiateur"><div>${ic('eclair', 20, '#8A6A00', 2.2)}<span><small>En ce moment</small><b>${k.w === null ? '—' : esc(k.w) + ' W'}</b></span></div>
+    <div>${ic('horloge', 20, '#3A6EA5', 2.2)}<span><small>Sur les dernières 24 h</small><b>${k.kwh24 === null ? 'Indisponible' : esc(k.kwh24) + ' kWh'}</b></span></div></div>`;
 }
 function cartePorte(p) {
   const o = p.porte.etat === 'ouverte', k = p.porte.etat === 'inconnu';

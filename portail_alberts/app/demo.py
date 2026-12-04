@@ -14,6 +14,8 @@ DIM = {"supported_color_modes": ["brightness"]}
 
 def etats():
     E = {
+        **{f"sensor.convecteur_{c}_consommation": _e(v) for c, v in
+           (("chambre_meije", "402.1"), ("ecrins", "388.7"), ("entree_bas", "513.9"), ("atelier", "635.3"), ("sdb_cave", "357.3"))},
         "select.convecteur_chambre_meije_mode_du_fil_pilote": _e("ComfortMinus1", options=OPTS),
         "sensor.convecteur_chambre_meije_demande_instantanee": _e("2.0"), "switch.convecteur_chambre_meije": _e("on"),
         "sensor.capteur_ch_meije_temperature": _e("15.1"), "sensor.capteur_ch_meije_humidite": _e("49.43"),

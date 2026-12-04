@@ -179,13 +179,15 @@ def entites(CFG):
     for p in CFG["pieces"]:
         ids += [p.get("temperature"), p.get("humidite")]
         c = p.get("convecteur") or {}
-        ids += [c.get(k) for k in ("mode", "puissance", "interrupteur")]
+        ids += [c.get(k) for k in ("mode", "puissance", "interrupteur", "consommation")]
         ids += [(p.get("poele") or {}).get("prise"), (p.get("ventilation") or {}).get("entite")]
         pe = (p.get("porte") or {}).get("entite")
         ids += pe if isinstance(pe, list) else [pe]
         ids += [l["entite"] for l in p.get("lampes") or []]
         ids += [s["entite"] for g in p.get("scenes") or [] for s in g["liste"]]
         ids += [x for i in p.get("infos") or [] for x in (i.get("entite"), i.get("mesure"), i.get("mesure2"))]
+    W = CFG.get("wifi") or {}
+    ids += [W.get("box")] + list(W.get("repeteurs") or [])
     for g in CFG.get("prises") or []:
         ids += [p["entite"] for p in g["prises"]] + [p.get("puissance") for p in g["prises"]]
     return [i for i in ids if i]
@@ -248,7 +250,61 @@ GUIDE_DEFAUT = {"poele": {"chauffage": "poele-ecran"},
                 "non_pilote": {"chauffage": "mozart-choisir"}}
 
 
+# ------------------------------------------------- consommation des convecteurs sur 24 h
+# Somme des variations horaires du compteur kWh (statistiques long terme de HA), recalculée
+# toutes les 10 minutes dans un fil séparé pour ne jamais ralentir l'affichage.
+CONSO24 = {"valeurs": {}, "calcul": 0, "en_cours": False, "erreur": None}
+
+
+def _calcul_conso24(ids):
+    try:
+        fin = maintenant()
+        debut = fin - timedelta(hours=24)
+        if DEMO:
+            import demo
+            r = demo.stats(ids, debut.replace(minute=0, second=0, microsecond=0), fin, "hour", ["change"])
+        else:
+            r = ha.ws_requetes([{"type": "recorder/statistics_during_period", "start_time": debut.isoformat(),
+                                 "end_time": fin.isoformat(), "statistic_ids": ids, "period": "hour",
+                                 "types": ["change"], "units": {"energy": "kWh"}}])[0]
+            if isinstance(r, dict) and r.get("erreur"):
+                raise RuntimeError(r["erreur"])
+        CONSO24["valeurs"] = {i: round(sum(x.get("change") or 0 for x in (r or {}).get(i, [])), 2) if (r or {}).get(i) else None
+                              for i in ids}
+        CONSO24["erreur"] = None
+    except Exception as exc:
+        CONSO24["erreur"] = str(exc)
+        print(f"Conso 24 h indisponible : {exc}", flush=True)
+    finally:
+        CONSO24["calcul"], CONSO24["en_cours"] = time.time(), False
+
+
+def rafraichir_conso24(CFG):
+    ids = [(p.get("convecteur") or {}).get("consommation") for p in CFG["pieces"]]
+    ids = [i for i in ids if i]
+    if ids and not CONSO24["en_cours"] and time.time() - CONSO24["calcul"] > 600:
+        CONSO24["en_cours"] = True
+        threading.Thread(target=_calcul_conso24, args=(ids,), daemon=True).start()
+
+
+def etat_wifi(CFG):
+    W = CFG.get("wifi")
+    if not W:
+        return None
+    box, rep = etat(W.get("box")), [etat(r) for r in W.get("repeteurs") or []]
+    n_on = sum(1 for r in rep if r == "on")
+    if box in INDISPO:
+        e, txt = "inconnu", "État inconnu"
+    elif box == "on":
+        e, txt = "on", "En marche"
+    else:
+        e, txt = "off", "Coupé"
+    detail = f"{n_on} répéteur{'s' if n_on > 1 else ''} sur {len(rep)} allumé{'s' if n_on > 1 else ''}" if rep and e == "on" else ""
+    return {"etat": e, "texte": txt, "detail": detail}
+
+
 def analyser(CFG):
+    rafraichir_conso24(CFG)
     S, modes = CFG["seuils"], CFG["modes"]
     pieces = []
     for p in CFG["pieces"]:
@@ -276,6 +332,9 @@ def analyser(CFG):
                 diag, txt = "horsgel", "Hors-gel"
             else:
                 diag, txt = "arret", "À l’arrêt"
+            k24 = CONSO24["valeurs"].get(c.get("consommation"))
+            d["chauffage_conso"] = {"w": None if w is None else fmt(w, 0),
+                                    "kwh24": None if k24 is None else fmt(k24, 1 if k24 < 10 else 0)}
             d["chauffage"] = {"type": "radiateur", "mode": mode, "dispo": mode not in INDISPO, "diag": diag, "etat": txt,
                               "libelle": modes.get(mode, {}).get("libelle", "Autre réglage" if mode not in INDISPO else "Ne répond pas"),
                               "panne": diag == "panne", "aide": modes.get(mode, {}).get("aide", ""),
@@ -342,6 +401,8 @@ def analyser(CFG):
     hext, gel = num(M.get("humidite_exterieure")), num(M.get("risque_gel"))
     vs = CFG.get("veille_si_coupee")
     return {"pieces": pieces,
+            "wifi": etat_wifi(CFG),
+            "portes": [dict(p["porte"], piece=p["id"]) for p in pieces if p.get("porte")],
             "veille": bool(vs) and etat(vs) != "on",
             "maison_chauffage": {"options": list((MC.get("options") or {}).keys()), "mode": None if menu in INDISPO else menu} if MC else None,
             "exterieur": {"t": fmt(ext) if isinstance(ext, (int, float)) else None, "h": None if hext is None else f"{hext:.0f} %",

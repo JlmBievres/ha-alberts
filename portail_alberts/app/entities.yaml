@@ -115,6 +115,7 @@ pieces:
     convecteur:
       mode: select.convecteur_chambre_meije_mode_du_fil_pilote
       puissance: sensor.convecteur_chambre_meije_demande_instantanee
+      consommation: sensor.convecteur_chambre_meije_consommation   # kWh cumulés (cumul 24 h)
       interrupteur: switch.convecteur_chambre_meije
     lampes: []
     conseils:
@@ -128,6 +129,7 @@ pieces:
     convecteur:
       mode: select.convecteur_ecrins_mode_du_fil_pilote
       puissance: sensor.convecteur_ecrins_demande_instantanee
+      consommation: sensor.convecteur_ecrins_consommation   # kWh cumulés (cumul 24 h)
       interrupteur: switch.convecteur_ecrins
     lampes:
       - {id: plafonnier, nom: "Plafonnier Hue", entite: light.chambre_a_coucher, alimentation: *hue}
@@ -172,6 +174,7 @@ pieces:
     convecteur:
       mode: select.convecteur_entree_bas_mode_du_fil_pilote
       puissance: sensor.convecteur_entree_bas_demande_instantanee
+      consommation: sensor.convecteur_entree_bas_consommation   # kWh cumulés (cumul 24 h)
       interrupteur: switch.convecteur_entree_bas
     lampes: []
     porte: {nom: "Porte d’entrée basse", entite: [binary_sensor.ouverture_bas_ouverture, binary_sensor.ouverture_bas_ouverture_2]}
@@ -186,6 +189,7 @@ pieces:
     convecteur:
       mode: select.convecteur_atelier_mode_du_fil_pilote
       puissance: sensor.convecteur_atelier_demande_instantanee
+      consommation: sensor.convecteur_atelier_consommation   # kWh cumulés (cumul 24 h)
       interrupteur: switch.convecteur_atelier
     lampes: []
     infos:
@@ -201,6 +205,7 @@ pieces:
     convecteur:
       mode: select.convecteur_sdb_cave_mode_du_fil_pilote
       puissance: sensor.convecteur_sdb_cave_demande_instantanee
+      consommation: sensor.convecteur_sdb_cave_consommation   # kWh cumulés (cumul 24 h)
       interrupteur: switch.convecteur_sdb_cave
     lampes:
       - {id: ampoule1, nom: "Ampoule 1", entite: light.ampoule_1_sdb_light}
@@ -233,6 +238,11 @@ pieces:
 
 # État des prises : LECTURE SEULE (le portail ne les commande jamais).
 # Les prises se pilotent depuis Home Assistant.
+# État du WiFi affiché sur l'accueil (lecture seule) : WiFi de la box + répéteurs (prises)
+wifi:
+  box: switch.livebox_nautilus_wifi
+  repeteurs: [switch.prise_wi_fi_tableau_commutateur, switch.prise_wi_fi_sejour_commutateur]
+
 prises:
   - groupe: Chauffage
     prises:

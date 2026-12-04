@@ -371,3 +371,20 @@ h2.avec-aide .aide-guide{margin:-8px 0}
 .fiches-theme a>span:first-child{flex:1}
 .fiches-theme a small{display:block;font-size:13px;font-weight:600;color:var(--c,var(--doux))}
 .fiches-theme a:hover{background:var(--fond)}
+
+/* 0.6 : état de la maison (WiFi, portes) et consommation des radiateurs */
+.etat-maison{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:14px}
+.etat-tuile{display:flex;align-items:center;gap:12px;padding:12px 14px;background:#fff;border:1px solid #D3DCE3;border-radius:12px;box-shadow:0 1px 3px rgba(34,48,58,.07);color:var(--encre);text-decoration:none;min-height:64px;box-sizing:border-box}
+.etat-tuile>span{display:flex;flex-direction:column;line-height:1.2;min-width:0}
+.etat-tuile small{font-size:13px;font-weight:600;color:var(--doux)}
+.etat-tuile b{font-size:17px;font-weight:800}
+.etat-tuile.alerte{border-color:#E7B48F;background:#FDF3EC}
+.etat-tuile:hover{border-color:#A9BBC9}
+.ligne-ch.conso{font-size:13px;color:var(--encre)}
+.conso-radiateur{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.conso-radiateur>div{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:var(--fond)}
+.conso-radiateur span{display:flex;flex-direction:column;line-height:1.2}
+.conso-radiateur small{font-size:12px;font-weight:600;color:var(--doux)}
+.conso-radiateur b{font-size:18px;font-weight:800}
+@media (max-width:899px){.etat-maison{grid-template-columns:1fr 1fr}.etat-maison .etat-tuile:first-child:nth-last-child(odd){grid-column:1/-1}}
+.ligne-ch.conso{display:flex;flex-wrap:nowrap;align-items:center;gap:6px}.ligne-ch.conso>span{flex:1;min-width:0}
