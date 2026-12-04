@@ -186,6 +186,8 @@ def entites(CFG):
         ids += [l["entite"] for l in p.get("lampes") or []]
         ids += [s["entite"] for g in p.get("scenes") or [] for s in g["liste"]]
         ids += [x for i in p.get("infos") or [] for x in (i.get("entite"), i.get("mesure"), i.get("mesure2"))]
+    EC = CFG.get("eau_chaude") or {}
+    ids += [EC.get("commande"), EC.get("alimentation")]
     W = CFG.get("wifi") or {}
     ids += [W.get("box")] + list(W.get("repeteurs") or [])
     for g in CFG.get("prises") or []:
@@ -285,6 +287,20 @@ def rafraichir_conso24(CFG):
     if ids and not CONSO24["en_cours"] and time.time() - CONSO24["calcul"] > 600:
         CONSO24["en_cours"] = True
         threading.Thread(target=_calcul_conso24, args=(ids,), daemon=True).start()
+
+
+def eau_chaude(CFG):
+    EC = CFG.get("eau_chaude")
+    if not EC:
+        return None
+    cmd, alim = etat(EC.get("commande")), etat(EC.get("alimentation")) if EC.get("alimentation") else "on"
+    if alim == "off" or cmd in INDISPO:
+        e, txt, aide = "coupe", "Boîtier coupé", "Maison en veille : le boîtier qui commande le ballon est éteint."
+    elif cmd == "on":
+        e, txt, aide = "nuit", "Mode nuit", "Le ballon chauffe la nuit, aux heures creuses."
+    else:
+        e, txt, aide = "arret", "Arrêté", "Le ballon ne chauffe pas. L’eau chaude restante peut durer un moment."
+    return {"etat": e, "texte": txt, "aide": aide, "guide": EC.get("guide"), "depannage": EC.get("depannage")}
 
 
 def etat_wifi(CFG):
@@ -402,6 +418,7 @@ def analyser(CFG):
     vs = CFG.get("veille_si_coupee")
     return {"pieces": pieces,
             "wifi": etat_wifi(CFG),
+            "eau_chaude": eau_chaude(CFG),
             "portes": [dict(p["porte"], piece=p["id"]) for p in pieces if p.get("porte")],
             "veille": bool(vs) and etat(vs) != "on",
             "maison_chauffage": {"options": list((MC.get("options") or {}).keys()), "mode": None if menu in INDISPO else menu} if MC else None,

@@ -388,3 +388,21 @@ h2.avec-aide .aide-guide{margin:-8px 0}
 .conso-radiateur b{font-size:18px;font-weight:800}
 @media (max-width:899px){.etat-maison{grid-template-columns:1fr 1fr}.etat-maison .etat-tuile:first-child:nth-last-child(odd){grid-column:1/-1}}
 .ligne-ch.conso{display:flex;flex-wrap:nowrap;align-items:center;gap:6px}.ligne-ch.conso>span{flex:1;min-width:0}
+
+/* 0.7 : écran Énergie, carte Eau chaude */
+.periodes{display:flex;gap:4px;background:#fff;border:1px solid #D3DCE3;border-radius:10px;padding:4px}
+.periodes a{min-height:40px;display:inline-flex;align-items:center;padding:0 16px;border-radius:8px;color:var(--encre);font-weight:600;text-decoration:none}
+.periodes a.on{background:#6A2950;color:#fff;font-weight:800}
+.legende{margin-left:auto;display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:#3E4C56}
+.legende span{display:flex;align-items:center;gap:6px}.legende i{width:14px;height:14px;border-radius:3px;display:inline-block}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.kpis .kpi{background:#fff;border:1px solid #D3DCE3;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.kpis .kpi span{font-size:13px;font-weight:700;color:var(--doux)}
+.kpis .kpi b{font-size:28px;font-weight:900;line-height:1.1}
+.kpis .kpi small{font-size:13px;color:var(--doux)}
+.barre-rad{display:flex;flex-direction:column;gap:4px;margin-bottom:10px;font-size:14px}
+.jauge{height:8px;background:#EEF1F3;border-radius:4px}.jauge>div{height:8px;border-radius:4px;background:#1E5A8A}
+.gros{font-weight:900;font-size:24px;white-space:nowrap}
+.bouton.jaune{background:#F8C81E;border-color:#F8C81E;color:#22303A;font-weight:800}
+@media (max-width:899px){#g-energie{grid-template-columns:minmax(0,1fr)!important}.legende{margin-left:0}.etat-maison{grid-template-columns:1fr 1fr}}
+@media (min-width:900px){.etat-maison{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}}

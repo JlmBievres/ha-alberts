@@ -17,8 +17,9 @@ import yaml
 import guide
 import ha
 import maison
+import energie
 
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 ICI = Path(__file__).parent
 STATIC = ICI / "static"
 maison.DEMO = os.environ.get("DEMO") == "1"
@@ -97,7 +98,8 @@ class Handler(BaseHTTPRequestHandler):
             if not maison.CACHE["etats"]:
                 return self._envoyer(503, {"erreur": "La maison ne répond pas encore."})
             d = maison.analyser(CFG)
-            d.update(version=VERSION, horodatage=maison.CACHE["horodatage"], a_jour=frais)
+            d.update(version=VERSION, horodatage=maison.CACHE["horodatage"], a_jour=frais,
+                     energie_hier=energie.resume_accueil(CFG))
             return self._envoyer(200, d)
         if chemin == "/api/prises":
             _etats_frais()
@@ -105,6 +107,8 @@ class Handler(BaseHTTPRequestHandler):
         if chemin == "/api/meteo":
             _etats_frais()
             return self._json_calcul(lambda: CACHE.get("meteo", 900, lambda: maison.meteo(CFG)))
+        if chemin == "/api/energie":
+            return self._json_calcul(lambda: energie.energie(CFG, q.get("periode", "j7")))
         if chemin == "/api/guide":
             return self._json_calcul(guide.charger)
         if chemin == "/sante":
@@ -117,6 +121,7 @@ class Handler(BaseHTTPRequestHandler):
                 "entites_absentes": [e for e in ids if e not in maison.CACHE["etats"]],
                 "entites_indisponibles": [e for e in ids if maison.etat(e) == "unavailable"],
                 "guide": dict(guide.ETAT),
+                "linky": (lambda i: i and i[:6] + "…" + i[-4:])(energie.statistique_linky()),
                 "conso24": {"compteurs_lus": sum(1 for v in maison.CONSO24["valeurs"].values() if v is not None),
                             "erreur": maison.CONSO24["erreur"]}})
         self._envoyer(404, {"erreur": "introuvable"})

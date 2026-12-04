@@ -1,7 +1,7 @@
 name: Portail Les Alberts
-version: "0.6.0"
+version: "0.7.0"
 slug: portail_alberts
-description: Portail voyageurs - pièces à jour (lumières, scènes Hue, chauffage), chauffage de la maison, météo, guide, prises
+description: Portail voyageurs - pièces à jour (lumières, scènes Hue, chauffage), chauffage de la maison, météo, guide, prises, énergie (Linky)
 arch:
   - aarch64
   - amd64
@@ -20,7 +20,9 @@ options:
   guide_depot: ""
   guide_branche: main
   guide_heure: 4
+  linky_statistique: ""
 schema:
   guide_depot: str?
   guide_branche: str
   guide_heure: int(0,23)
+  linky_statistique: str?

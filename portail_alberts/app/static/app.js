@@ -140,16 +140,16 @@ document.addEventListener('input', e => {
 // ------------------------------------------------------------------ routage
 const route = () => { const [r = '', a = '', b = ''] = location.hash.replace(/^#\/?/, '').split('/'); return { r, a: decodeURIComponent(a), b }; };
 window.addEventListener('hashchange', () => { S.pile++; rendre(true); });
-const MENU = [['', 'maison', 'Maison', 'bleu'], ['lumieres', 'lumieres', 'Lumières', 'bleu'], ['meteo', 'meteo', 'Météo', 'violet'],
+const MENU = [['', 'maison', 'Maison', 'bleu'], ['lumieres', 'lumieres', 'Lumières', 'bleu'], ['energie', 'eclair', 'Énergie', 'violet'], ['meteo', 'meteo', 'Météo', 'violet'],
   ['guide', 'guide', 'Guide', 'jaune'], ['prises', 'prise', 'Prises', 'ardoise']];
-const ACTIF = { '': '', piece: '', lumieres: 'lumieres', meteo: 'meteo', guide: 'guide', depannage: 'guide', prises: 'prises' };
+const ACTIF = { '': '', piece: '', lumieres: 'lumieres', energie: 'energie', meteo: 'meteo', guide: 'guide', depannage: 'guide', prises: 'prises' };
 function menu(r) {
   const actif = ACTIF[r] ?? '';
   $('#menu').innerHTML = `<a class="marque" href="#/">${LOGO}<span><b>Les Alberts</b><small>MONTGENÈVRE</small></span></a>` +
     MENU.map(([h, i, l, c]) => `<a class="it s-${c}${h === actif ? ' on' : ''}" href="#/${h}"${h === actif ? ' aria-current="page"' : ''}>${ic(i, 24)}${l}</a>`).join('');
   $('#onglets').innerHTML = MENU.map(([h, i, l, c]) => `<a class="s-${c}${h === actif ? ' on' : ''}" href="#/${h}">${ic(i)}${l}</a>`).join('');
 }
-const VUES = { '': accueil, piece: vuePiece, lumieres: vueLumieres, meteo: vueMeteo, guide: vueGuide, depannage: vueDepannage, prises: vuePrises };
+const VUES = { '': accueil, piece: vuePiece, lumieres: vueLumieres, energie: vueEnergie, meteo: vueMeteo, guide: vueGuide, depannage: vueDepannage, prises: vuePrises };
 const STATIQUES = new Set(['guide', 'depannage', 'meteo']);
 
 async function rendre(nouvelle = true) {
@@ -207,10 +207,13 @@ function accueil() {
   const dehors = `Dehors ${x.t ? esc(x.t) + ' °C' : '—'}${x.h ? ' · ' + esc(x.h) : ''}<br>${x.gel ? `risque de gel ${x.gel} %` : esc((x.condition || '').toLowerCase())}`;
   return `<header class="bandeau grand"><div><span class="sur">Montgenèvre · Hautes-Alpes</span><h1>Bienvenue aux Alberts</h1></div>
     <span class="droite" style="text-shadow:0 1px 2px rgba(0,0,0,.25)">${dehors}</span></header>
-    ${E.veille ? bandeVeille() : ''}${etatMaison()}${chauffageMaison()}
+    ${chauffageMaison()}${etatMaison()}${E.veille ? bandeVeille() : ''}
     <div class="grille g5">${E.pieces.map(cartePiece).join('')}</div>`;
 }
-// État de la maison (lecture seule) : WiFi et portes d'entrée
+const EAU_COUL = { nuit: ['#E4F1EA', '#2F6B4F'], arret: ['#EEF1F3', '#56656F'], coupe: ['#FDF3D7', '#6B5A1E'] };
+const lienGuide = id => id && toutesFiches(S.guide).some(f => f.id === id) ? '#/guide/' + encodeURIComponent(id) : null;
+const lienDep = id => id && (S.guide?.depannages || []).some(d => d.id === id) ? '#/depannage/' + encodeURIComponent(id) : null;
+// État de la maison (lecture seule) : WiFi, portes d'entrée, eau chaude, énergie
 function etatMaison() {
   const E = S.etat, t = [];
   const tuile = (href, icone, coul, titre, etat, detail, alerte) =>
@@ -223,6 +226,13 @@ function etatMaison() {
     const o = p.etat === 'ouverte', c = o ? '#B4561A' : p.etat === 'inconnu' ? '#56656F' : '#2F6B4F';
     t.push(tuile('#/piece/' + encodeURIComponent(p.piece), 'porte', c, p.nom, o ? 'Ouverte' : p.etat === 'inconnu' ? 'État inconnu' : 'Fermée', '', o));
   });
+  if (E.eau_chaude) {
+    const e = E.eau_chaude, c = EAU_COUL[e.etat] || EAU_COUL.coupe;
+    t.push(tuile(lienGuide(e.guide) || '#/energie', 'goutte', '#1E7FAE', 'Eau chaude', e.texte, 'Réglage : voir le guide', false).replace(`color:#1E7FAE">${esc(e.texte)}`, `color:${c[1]}">${esc(e.texte)}`));
+  }
+  const H = E.energie_hier;
+  t.push(tuile('#/energie', 'eclair', '#A3376F', H ? 'Énergie ' + (H.date || 'hier') : 'Énergie', H && H.tot ? H.tot + ' kWh' : H && H.ch ? H.ch + ' kWh' : '—',
+    H ? (H.tot ? `dont chauffage ${H.ch || '0'} kWh` : 'radiateurs seuls') : 'Calcul en cours', false).replace(`color:#A3376F">`, `color:#6A2950">`));
   return t.length ? `<section class="etat-maison" aria-label="État de la maison">${t.join('')}</section>` : '';
 }
 const DIAG = { chauffe: ['#FDE8D7', '#8A3E0E'], ok: ['#E4F1EA', '#2F6B4F'], panne: ['#B4561A', '#FFFFFF'], eco: ['#EEF1F3', '#3E4C56'],
@@ -381,6 +391,55 @@ async function vuePrises() {
     `<div class="grille g2" style="align-items:start">${P.groupes.map(g => `<section class="carte"><h2 style="margin-bottom:2px">${esc(g.groupe)}</h2>${g.prises.map(x =>
       `<div class="prise"><span class="point ${x.etat}"></span><span style="flex:1;font-weight:700">${esc(x.nom)}</span><span class="pil-${x.etat}">${esc(x.texte)}</span></div>`).join('')}</section>`).join('')}</div>
     <p class="doux petit">Lecture seule : les prises se commandent depuis Home Assistant. Mis à jour à ${heure(Date.now())}.</p>`;
+}
+
+// ------------------------------------------------------------------ énergie
+const PERIODES = [['j7', '7 jours'], ['j30', '30 jours'], ['m12', '12 mois']];
+function carteEauChaude() {
+  const e = S.etat?.eau_chaude;
+  if (!e) return '';
+  const c = EAU_COUL[e.etat] || EAU_COUL.coupe, g = lienGuide(e.guide), d = lienDep(e.depannage);
+  return `<section class="carte"><div class="ligne">${ic('goutte', 24, '#1E7FAE', 2.2)}<h2 style="flex:1;margin:0">Eau chaude</h2>${pastille(e.texte, c)}</div>
+    <p class="doux petit" style="margin:8px 0 4px">${esc(e.aide)}</p><p class="petit" style="margin:0 0 10px">Le ballon se règle à la main, sur place. Le portail affiche seulement son état.</p>
+    <div class="boutons">${g ? `<a class="bouton jaune" href="${g}">${ic('guide', 18, '#22303A')}Le régler à la main</a>` : ''}${d ? `<a class="bouton" href="${d}">Pas d’eau chaude ?</a>` : ''}</div></section>`;
+}
+function graphe(jours) {
+  const W = 620, H = 190, n = jours.length, gap = n > 12 ? 2 : 8, bw = (W - 40 - gap * (n - 1)) / n;
+  const max = Math.max(1, ...jours.map(j => Math.max(j.tot ?? 0, j.ch))), step = max > 300 ? 100 : max > 60 ? 20 : max > 30 ? 10 : 5, top = Math.ceil(max / step) * step;
+  const y = v => 8 + (H - 8) * (1 - v / top);
+  let g = '';
+  for (let v = 0; v <= top; v += step) g += `<line x1="40" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#DCE3E8"/><text x="34" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#56656F">${v}</text>`;
+  jours.forEach((j, i) => {
+    const x = 40 + i * (bw + gap), t = j.tot ?? j.ch, lab = n <= 12 || i % 5 === 0 || i === n - 1;
+    g += `<g><title>${esc(j.lab)} : ${j.tot == null ? 'Linky pas encore transmis' : String(j.tot).replace('.', ',') + ' kWh'}, chauffage ${String(j.ch).replace('.', ',')} kWh</title>
+      ${t > j.ch ? `<rect x="${x}" y="${y(t)}" width="${bw}" height="${y(j.ch) - y(t)}" fill="#A9CBE6"/>` : ''}<rect x="${x}" y="${y(j.ch)}" width="${bw}" height="${H - y(j.ch)}" fill="#1E5A8A"/>
+      ${j.tot == null ? `<rect x="${x}" y="${y(Math.max(j.ch, top * .04))}" width="${bw}" height="1" fill="#A9CBE6"/>` : ''}</g>
+      ${lab ? `<text x="${x + bw / 2}" y="${H + 18}" text-anchor="middle" font-size="11" fill="#56656F">${esc(j.lab)}</text>` : ''}`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H + 26}" width="100%" role="img" aria-label="Consommation par jour : chauffage électrique et autres usages" style="display:block;overflow:visible;font-family:Nunito,sans-serif">${g}</svg>`;
+}
+async function vueEnergie(p) {
+  if (!PERIODES.some(x => x[0] === p)) p = 'j7';
+  const droite = '<span class="droite">Compteur Linky : jusqu’à hier<br>Radiateurs : en direct</span>';
+  const N = await charger('energie_' + p, '/api/energie?periode=' + p, 600000);
+  const h = bandeau('violet', 'S’informer', 'Énergie', { droite });
+  if (!N) return h + '<div class="carte doux">Consommation indisponible pour le moment.</div>' + carteEauChaude();
+  const seg = `<div class="periodes" role="group" aria-label="Période">${PERIODES.map(([id, l]) => `<a href="#/energie/${id}" class="${id === p ? 'on' : ''}"${id === p ? ' aria-current="true"' : ''}>${l}</a>`).join('')}</div>`;
+  const leg = `<div class="legende"><span><i style="background:#1E5A8A"></i>Chauffage électrique</span>${N.linky ? '<span><i style="background:#A9CBE6"></i>Autres usages</span>' : ''}</div>`;
+  const H = N.hier, rmax = Math.max(0.01, ...N.rad.map(r => r.kwh));
+  const kpi = (t, v, s, c) => `<div class="kpi"><span>${t}</span><b${c ? ` style="color:${c}"` : ''}>${v}</b><small>${s}</small></div>`;
+  const tuiles = `<div class="kpis">${N.linky ? kpi(`${esc(H.date)}, toute la maison`, H.tot ? esc(H.tot) + ' kWh' : '—', H.tot ? 'Relevé du compteur Linky' : 'Pas encore transmis par Enedis') : ''}
+    ${kpi(`${esc(H.date)}, chauffage électrique`, esc(H.ch || '0') + ' kWh', H.pct ? esc(H.pct) + ' de la consommation' : 'Radiateurs pilotés', '#5A1D40')}
+    ${kpi('Sur ' + esc(N.lib), N.linky && N.total ? esc(N.total) + ' kWh' : esc(N.chauffage) + ' kWh', N.linky && N.total ? `dont chauffage ${esc(N.chauffage)} kWh (${esc(N.pct || '—')})` : 'Chauffage électrique')}</div>`;
+  const gauche = `${tuiles}<section class="carte"><h2>Consommation ${p === 'm12' ? 'par mois' : 'par jour'}, en kWh</h2>${graphe(N.jours)}</section>
+    <p class="doux petit">${N.linky ? 'Toute la maison : compteur Linky, données de la veille transmises chaque matin par Enedis. ' : 'Compteur Linky pas encore relié : seuls les radiateurs sont affichés. '}Chauffage : mesuré par les radiateurs pilotés. Les poêles à granulés ne figurent pas dans ces chiffres, à part leur allumage électrique.</p>`;
+  const droiteCol = `<section class="carte"><h2 style="margin-bottom:0">Chauffage par radiateur</h2><div class="doux petit" style="margin-bottom:10px">Sur ${esc(N.lib)}</div>
+      ${N.rad.map(r => `<div class="barre-rad"><div class="ligne"><span style="flex:1">${esc(r.nom)}</span><b>${esc(r.texte)} kWh</b></div><div class="jauge"><div style="width:${Math.round(100 * r.kwh / rmax)}%"></div></div></div>`).join('')}
+      <div class="doux petit ligne" style="align-items:flex-start;margin-top:8px">${ic('info', 16, '#56656F')}<span>Chambre Refuge : radiateur pas encore piloté, sa consommation est comprise dans « autres usages ».</span></div></section>
+    <section class="carte ligne">${ic('horloge', 24, '#3A6EA5')}<div style="flex:1"><b>Aujourd’hui, radiateurs</b><div class="doux petit">Mesuré en direct depuis minuit</div></div><span class="gros">${esc(N.aujourdhui)} kWh</span></section>
+    ${carteEauChaude()}`;
+  return h + `<div class="ligne" style="flex-wrap:wrap;gap:16px;margin-bottom:12px">${seg}${leg}</div>
+    <div class="grille" style="grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);align-items:start" id="g-energie"><div class="col">${gauche}</div><div class="col">${droiteCol}</div></div>`;
 }
 
 // ------------------------------------------------------------------ météo

@@ -134,7 +134,7 @@ def service(E, dom, nom, data):
 
 
 def stats(ids, debut, fin, periode, types):
-    pas = {"5minute": timedelta(minutes=5), "hour": timedelta(hours=1), "day": timedelta(days=1)}[periode]
+    pas = {"5minute": timedelta(minutes=5), "hour": timedelta(hours=1), "day": timedelta(days=1), "month": timedelta(days=30)}[periode]
     out = {}
     for n, eid in enumerate(ids):
         rnd = random.Random(eid)
@@ -146,7 +146,12 @@ def stats(ids, debut, fin, periode, types):
                 rows.append({"start": t.timestamp() * 1000, "mean": 1000 * on + rnd.random() * 5})
             else:
                 base = 0.35 if t.hour < 6 or t.hour >= 22 else 0.15
-                k = base * (1 + 0.6 * math.sin(n + t.day)) * (24 if periode == "day" else 1)
+                k = base * (1 + 0.6 * math.sin(n + t.day)) * {"day": 24, "month": 720}.get(periode, 1)
+                if eid.startswith("linky:"):
+                    if periode != "month" and t >= datetime.now().astimezone().replace(hour=0, minute=0, second=0, microsecond=0):
+                        t += pas
+                        continue   # Enedis : pas encore de données pour aujourd'hui
+                    k = k * 4.5 + {"day": 6, "month": 180}.get(periode, 0.25)
                 rows.append({"start": t.timestamp() * 1000, "change": max(0, k + rnd.random() * 0.1)})
             t += pas
         out[eid] = rows
