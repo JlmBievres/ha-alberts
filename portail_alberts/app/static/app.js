@@ -150,7 +150,7 @@ function menu(r) {
   $('#onglets').innerHTML = MENU.map(([h, i, l, c]) => `<a class="s-${c}${h === actif ? ' on' : ''}" href="#/${h}">${ic(i)}${l}</a>`).join('');
 }
 const VUES = { '': accueil, piece: vuePiece, lumieres: vueLumieres, energie: vueEnergie, meteo: vueMeteo, guide: vueGuide, depannage: vueDepannage, prises: vuePrises };
-const STATIQUES = new Set(['guide', 'depannage', 'meteo']);
+const STATIQUES = new Set(['energie', 'guide', 'depannage', 'meteo']);
 
 async function rendre(nouvelle = true) {
   const { r, a, b } = route();
@@ -394,7 +394,6 @@ async function vuePrises() {
 }
 
 // ------------------------------------------------------------------ énergie
-const PERIODES = [['j7', '7 jours'], ['j30', '30 jours'], ['m12', '12 mois']];
 function carteEauChaude() {
   const e = S.etat?.eau_chaude;
   if (!e) return '';
@@ -404,13 +403,13 @@ function carteEauChaude() {
     <div class="boutons">${g ? `<a class="bouton jaune" href="${g}">${ic('guide', 18, '#22303A')}Le régler à la main</a>` : ''}${d ? `<a class="bouton" href="${d}">Pas d’eau chaude ?</a>` : ''}</div></section>`;
 }
 function graphe(jours) {
-  const W = 620, H = 190, n = jours.length, gap = n > 12 ? 2 : 8, bw = (W - 40 - gap * (n - 1)) / n;
+  const W = 620, H = 190, n = jours.length, gap = n > 12 ? 2 : 8, bw = Math.min(60, (W - 40 - gap * (n - 1)) / n), x0 = 40 + (W - 40 - (n * bw + gap * (n - 1))) / 2;
   const max = Math.max(1, ...jours.map(j => Math.max(j.tot ?? 0, j.ch))), step = max > 300 ? 100 : max > 60 ? 20 : max > 30 ? 10 : 5, top = Math.ceil(max / step) * step;
   const y = v => 8 + (H - 8) * (1 - v / top);
   let g = '';
   for (let v = 0; v <= top; v += step) g += `<line x1="40" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#DCE3E8"/><text x="34" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#56656F">${v}</text>`;
   jours.forEach((j, i) => {
-    const x = 40 + i * (bw + gap), t = j.tot ?? j.ch, lab = n <= 12 || i % 5 === 0 || i === n - 1;
+    const x = x0 + i * (bw + gap), t = j.tot ?? j.ch, lab = n <= 12 || i % 5 === 0 || i === n - 1;
     g += `<g><title>${esc(j.lab)} : ${j.tot == null ? 'Linky pas encore transmis' : String(j.tot).replace('.', ',') + ' kWh'}, chauffage ${String(j.ch).replace('.', ',')} kWh</title>
       ${t > j.ch ? `<rect x="${x}" y="${y(t)}" width="${bw}" height="${y(j.ch) - y(t)}" fill="#A9CBE6"/>` : ''}<rect x="${x}" y="${y(j.ch)}" width="${bw}" height="${H - y(j.ch)}" fill="#1E5A8A"/>
       ${j.tot == null ? `<rect x="${x}" y="${y(Math.max(j.ch, top * .04))}" width="${bw}" height="1" fill="#A9CBE6"/>` : ''}</g>
@@ -418,29 +417,36 @@ function graphe(jours) {
   });
   return `<svg viewBox="0 0 ${W} ${H + 26}" width="100%" role="img" aria-label="Consommation par jour : chauffage électrique et autres usages" style="display:block;overflow:visible;font-family:Nunito,sans-serif">${g}</svg>`;
 }
-async function vueEnergie(p) {
-  if (!PERIODES.some(x => x[0] === p)) p = 'j7';
+async function vueEnergie(fin, nTxt) {
+  const n = Math.max(1, Math.min(30, parseInt(nTxt, 10) || 7));
+  const f = /^\d{4}-\d{2}-\d{2}$/.test(fin || '') ? fin : '';
   const droite = '<span class="droite">Compteur Linky : jusqu’à hier<br>Radiateurs : en direct</span>';
-  const N = await charger('energie_' + p, '/api/energie?periode=' + p, 600000);
+  const N = await charger(`energie_${f}_${n}`, `/api/energie?n=${n}${f ? '&fin=' + f : ''}`, 600000);
   const h = bandeau('violet', 'S’informer', 'Énergie', { droite });
   if (!N) return h + '<div class="carte doux">Consommation indisponible pour le moment.</div>' + carteEauChaude();
-  const seg = `<div class="periodes" role="group" aria-label="Période">${PERIODES.map(([id, l]) => `<a href="#/energie/${id}" class="${id === p ? 'on' : ''}"${id === p ? ' aria-current="true"' : ''}>${l}</a>`).join('')}</div>`;
-  const leg = `<div class="legende"><span><i style="background:#1E5A8A"></i>Chauffage électrique</span>${N.linky ? '<span><i style="background:#A9CBE6"></i>Autres usages</span>' : ''}</div>`;
-  const H = N.hier, rmax = Math.max(0.01, ...N.rad.map(r => r.kwh));
-  const kpi = (t, v, s, c) => `<div class="kpi"><span>${t}</span><b${c ? ` style="color:${c}"` : ''}>${v}</b><small>${s}</small></div>`;
-  const tuiles = `<div class="kpis">${N.linky ? kpi(`${esc(H.date)}, toute la maison`, H.tot ? esc(H.tot) + ' kWh' : '—', H.tot ? 'Relevé du compteur Linky' : 'Pas encore transmis par Enedis') : ''}
-    ${kpi(`${esc(H.date)}, chauffage électrique`, esc(H.ch || '0') + ' kWh', H.pct ? esc(H.pct) + ' de la consommation' : 'Radiateurs pilotés', '#5A1D40')}
-    ${kpi('Sur ' + esc(N.lib), N.linky && N.total ? esc(N.total) + ' kWh' : esc(N.chauffage) + ' kWh', N.linky && N.total ? `dont chauffage ${esc(N.chauffage)} kWh (${esc(N.pct || '—')})` : 'Chauffage électrique')}</div>`;
-  const gauche = `${tuiles}<section class="carte"><h2>Consommation ${p === 'm12' ? 'par mois' : 'par jour'}, en kWh</h2>${graphe(N.jours)}</section>
-    <p class="doux petit">${N.linky ? 'Toute la maison : compteur Linky, données de la veille transmises chaque matin par Enedis. ' : 'Compteur Linky pas encore relié : seuls les radiateurs sont affichés. '}Chauffage : mesuré par les radiateurs pilotés. Les poêles à granulés ne figurent pas dans ces chiffres, à part leur allumage électrique.</p>`;
-  const droiteCol = `<section class="carte"><h2 style="margin-bottom:0">Chauffage par radiateur</h2><div class="doux petit" style="margin-bottom:10px">Sur ${esc(N.lib)}</div>
+  const lien = (d, k) => `#/energie/${d}/${k}`;
+  const ctrl = `<div class="ctrl-energie"><label class="champ">Jour<input type="date" value="${N.fin}" max="${N.hier}" data-energie-n="${n}" aria-label="Dernier jour affiché"></label>
+    <div class="champ"><span>Nombre de jours</span><div class="pas"><a class="bouton" href="${lien(N.fin, Math.max(1, n - 1))}" aria-label="Un jour de moins"${n <= 1 ? ' aria-disabled="true"' : ''}>−</a><b>${n} jour${n > 1 ? 's' : ''}</b><a class="bouton" href="${lien(N.fin, Math.min(30, n + 1))}" aria-label="Un jour de plus"${n >= 30 ? ' aria-disabled="true"' : ''}>+</a></div></div>
+    <div class="legende"><span><i style="background:#1E5A8A"></i>Chauffage électrique</span>${N.linky ? '<span><i style="background:#A9CBE6"></i>Autres usages</span>' : ''}</div></div>`;
+  const J = N.jour, rmax = Math.max(0.01, ...N.rad.map(r => r.kwh));
+  const kpi = (t, v, e, s, c) => `<div class="kpi"><span>${t}</span><b${c ? ` style="color:${c}"` : ''}>${v}</b>${e ? `<em>${esc(e)}</em>` : ''}<small>${s}</small></div>`;
+  const tuiles = `<div class="kpis">${N.linky ? kpi(`${esc(N.jour_lib)}, toute la maison`, J.tot ? esc(J.tot) + ' kWh' : '—', J.tot_e, J.tot ? 'Relevé du compteur Linky' : 'Pas encore transmis par Enedis') : ''}
+    ${kpi(`${esc(N.jour_lib)}, chauffage électrique`, esc(J.ch || '0') + ' kWh', J.ch_e, J.pct ? esc(J.pct) + ' de la consommation' : 'Radiateurs pilotés', '#5A1D40')}
+    ${n > 1 ? kpi(`Sur ${n} jours`, N.linky && N.total ? esc(N.total) + ' kWh' : esc(N.chauffage) + ' kWh', N.linky && N.total ? N.total_e : N.chauffage_e, N.linky && N.total ? `dont chauffage ${esc(N.chauffage)} kWh (${esc(N.pct || '—')})` : 'Chauffage électrique') : ''}</div>`;
+  const gauche = `${tuiles}<section class="carte"><h2>Consommation par jour, en kWh</h2><div class="doux petit" style="margin:-6px 0 8px">${esc(N.lib.charAt(0).toUpperCase() + N.lib.slice(1))}</div>${graphe(N.jours)}</section>
+    <p class="doux petit">${N.linky ? 'Toute la maison : compteur Linky, données de la veille transmises chaque matin par Enedis. ' : 'Compteur Linky pas encore relié : seuls les radiateurs sont affichés. '}Chauffage : mesuré par les radiateurs pilotés. Les poêles à granulés ne figurent pas dans ces chiffres, à part leur allumage électrique. Montants en euros estimés au prix moyen de ${esc(N.prix)} € le kWh.</p>`;
+  const droiteCol = `<section class="carte"><h2 style="margin-bottom:0">Chauffage par radiateur</h2><div class="doux petit" style="margin-bottom:10px">Sur ${n > 1 ? n + ' jours' : esc(N.lib)}</div>
       ${N.rad.map(r => `<div class="barre-rad"><div class="ligne"><span style="flex:1">${esc(r.nom)}</span><b>${esc(r.texte)} kWh</b></div><div class="jauge"><div style="width:${Math.round(100 * r.kwh / rmax)}%"></div></div></div>`).join('')}
       <div class="doux petit ligne" style="align-items:flex-start;margin-top:8px">${ic('info', 16, '#56656F')}<span>Chambre Refuge : radiateur pas encore piloté, sa consommation est comprise dans « autres usages ».</span></div></section>
-    <section class="carte ligne">${ic('horloge', 24, '#3A6EA5')}<div style="flex:1"><b>Aujourd’hui, radiateurs</b><div class="doux petit">Mesuré en direct depuis minuit</div></div><span class="gros">${esc(N.aujourdhui)} kWh</span></section>
+    <section class="carte ligne">${ic('horloge', 24, '#3A6EA5')}<div style="flex:1"><b>Aujourd’hui, radiateurs</b><div class="doux petit">Mesuré en direct depuis minuit · ${esc(N.aujourdhui_e || '')}</div></div><span class="gros">${esc(N.aujourdhui)} kWh</span></section>
     ${carteEauChaude()}`;
-  return h + `<div class="ligne" style="flex-wrap:wrap;gap:16px;margin-bottom:12px">${seg}${leg}</div>
-    <div class="grille" style="grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);align-items:start" id="g-energie"><div class="col">${gauche}</div><div class="col">${droiteCol}</div></div>`;
+  return h + ctrl + `<div class="grille" style="grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);align-items:start" id="g-energie"><div class="col">${gauche}</div><div class="col">${droiteCol}</div></div>`;
 }
+// Choix du jour : le calendrier change l'adresse, l'écran se recharge
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.matches && t.matches('input[data-energie-n]') && t.value) location.hash = `#/energie/${t.value}/${t.dataset.energieN}`;
+});
 
 // ------------------------------------------------------------------ météo
 const VENTS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSO', 'SO', 'OSO', 'O', 'ONO', 'NO', 'NNO'];
@@ -455,7 +461,6 @@ async function vueMeteo() {
   const neige = M.jours.find(j => /snow/.test(j.cond || ''));
   if (neige) conseils.push(`Neige possible ${esc(neige.j)} (${esc(neige.mm)} mm) : pneus neige ou chaînes.`);
   if (M.vigilance && !/vert|green/i.test(M.vigilance)) conseils.push('Vigilance en cours : consultez Météo-France avant de prendre la route.');
-  conseils.push('Rentrez le bois et les granulés au sec.');
   const vd = M.vent_dir != null ? VENTS[Math.round(M.vent_dir / 22.5) % 16] + ', ' : '';
   return bandeau('violet', 'S’informer', 'Météo', { droite: vig }) + `<div class="grille g2" style="align-items:start"><div class="col">
     <div class="carte"><div class="ligne"><span style="font-size:54px;line-height:1" aria-hidden="true">${CIEL[M.cond] || ''}</span><div style="flex:1"><b style="font-size:24px">${esc(M.cond_txt || '')}</b><div class="doux">${esc(M.lieu)}</div></div><b style="font-size:56px;line-height:1">${esc(M.t || '–')}°</b></div>

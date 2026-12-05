@@ -1,5 +1,5 @@
 name: Portail Les Alberts
-version: "0.7.1"
+version: "0.8.0"
 slug: portail_alberts
 description: Portail voyageurs - pièces à jour (lumières, scènes Hue, chauffage), chauffage de la maison, météo, guide, prises, énergie (Linky)
 arch:
@@ -21,8 +21,10 @@ options:
   guide_branche: main
   guide_heure: 4
   linky_statistique: ""
+  prix_kwh: 0.237
 schema:
   guide_depot: str?
   guide_branche: str
   guide_heure: int(0,23)
   linky_statistique: str?
+  prix_kwh: float?

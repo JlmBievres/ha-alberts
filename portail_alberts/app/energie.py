@@ -7,13 +7,12 @@
 Tout est lu en lecture seule par les statistiques de Home Assistant (recorder/statistics_during_period).
 """
 import threading, time
-from datetime import timedelta
+from datetime import date, timedelta
 
 import ha
 import maison
 from guide import options
 
-PERIODES = {"j7": ("7 jours", "7 jours"), "j30": ("30 jours", "30 jours"), "m12": ("12 mois", "12 mois")}
 MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
 _CACHE = {}            # periode -> (horodatage, résultat)
 _LINKY = {"id": None, "t": 0}
@@ -66,84 +65,102 @@ def _par_cle(rows, cle):
     return out
 
 
-def calculer(CFG, periode):
-    if periode not in PERIODES:
-        periode = "j7"
+def prix_kwh():
+    try:
+        return float(options().get("prix_kwh") or 0.237)
+    except (TypeError, ValueError):
+        return 0.237
+
+
+def euros(kwh):
+    return None if kwh is None else "≈ " + f"{kwh * prix_kwh():.2f}".replace(".", ",") + " €"
+
+
+def calculer(CFG, fin=None, n=7):
+    """Période de n jours (1 à 90) se terminant le jour « fin » (date ISO), au plus tard hier."""
     now = maison.maintenant()
     j0 = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    if periode == "m12":
-        m = j0.replace(day=1)
-        for _ in range(11):
-            m = (m - timedelta(days=1)).replace(day=1)
-        debut, fin, pas = m, now, "month"
-        cles, d = [], m
-        while d <= now:
-            cles.append((d.year, d.month))
-            d = (d + timedelta(days=32)).replace(day=1)
-        cle = lambda t: (t.year, t.month)
-        lab = lambda k: MOIS[k[1] - 1]
-    else:
-        n = 7 if periode == "j7" else 30
-        debut, fin, pas = j0 - timedelta(days=n), j0, "day"
-        cles = [(debut + timedelta(days=i)).date() for i in range(n)]
-        cle = lambda t: t.date()
-        lab = lambda k: (maison.JOURS[k.weekday()] + f" {k.day}") if n == 7 else f"{k.day}/{k.month}"
+    hier = (j0 - timedelta(days=1)).date()
+    try:
+        n = max(1, min(90, int(n)))
+    except (TypeError, ValueError):
+        n = 7
+    try:
+        jf = date.fromisoformat(fin) if fin else hier
+    except ValueError:
+        jf = hier
+    jf = min(jf, hier)
+    jf = max(jf, hier - timedelta(days=400))
+    dfin = j0 - timedelta(days=(hier - jf).days)          # minuit qui suit le jour « fin »
+    debut = dfin - timedelta(days=n)
+    cles = [(debut + timedelta(days=i)).date() for i in range(n)]
+    cle = lambda t: t.date()
     rads = radiateurs(CFG)
     lid = statistique_linky()
     ids = [i for _, i in rads] + ([lid] if lid else [])
     q = lambda deb, fi, p: {"type": "recorder/statistics_during_period", "start_time": deb.isoformat(), "end_time": fi.isoformat(),
                              "statistic_ids": ids, "period": p, "types": ["change"], "units": {"energy": "kWh"}}
-    r_per, r_hier, r_auj = _requetes([q(debut, fin, pas), q(j0 - timedelta(days=7), j0, "day"), q(j0, now, "hour")])
-    for r in (r_per, r_hier, r_auj):
+    r_per, r_auj = _requetes([q(debut, dfin, "day"), q(j0, now, "hour")])
+    for r in (r_per, r_auj):
         if isinstance(r, dict) and r.get("erreur"):
             raise RuntimeError(r["erreur"])
     tot = _par_cle((r_per or {}).get(lid), cle) if lid else {}
     par_rad = {i: _par_cle((r_per or {}).get(i), cle) for _, i in rads}
     ch = {k: sum(par_rad[i].get(k, 0) for _, i in rads) for k in cles}
+    lab = (lambda k: maison.JOURS[k.weekday()] + f" {k.day}") if n <= 10 else (lambda k: f"{k.day}/{k.month}")
     jours = [{"lab": lab(k), "tot": None if k not in tot else round(tot[k], 2), "ch": round(ch[k], 2)} for k in cles]
-    T = sum(v for v in tot.values()) if tot else None
+    T = sum(tot.values()) if tot else None
     C = sum(ch.values())
-    # Hier : dernier jour complet transmis par le Linky (sinon la veille, radiateurs seuls)
-    t7 = _par_cle((r_hier or {}).get(lid), lambda t: t.date()) if lid else {}
-    c7 = {}
-    for _, i in rads:
-        for k, v in _par_cle((r_hier or {}).get(i), lambda t: t.date()).items():
-            c7[k] = c7.get(k, 0) + v
-    jh = max(t7) if t7 else (j0 - timedelta(days=1)).date()
-    ht, hc = t7.get(jh), c7.get(jh, 0)
+    jt, jc = tot.get(jf), ch.get(jf, 0)
     auj = sum(sum(x.get("change") or 0 for x in (r_auj or {}).get(i) or []) for _, i in rads)
     pct = lambda c, t: None if not t else f"{round(100 * c / t)} %"
     f1 = lambda x: None if x is None else maison.fmt(x, 1)
-    return {"periode": periode, "lib": PERIODES[periode][1], "linky": bool(lid), "jours": jours,
-            "total": f1(T), "chauffage": f1(C), "pct": pct(C, T),
+    long = lambda d: f"{maison.JOURS[d.weekday()].rstrip('.').lower()} {d.day} {MOIS[d.month - 1]}"
+    deb_d = cles[0]
+    return {"fin": jf.isoformat(), "n": n, "hier": hier.isoformat(), "linky": bool(lid), "jours": jours,
+            "lib": ("le " + long(jf)) if n == 1 else f"les {n} jours du {long(deb_d)} au {long(jf)}",
+            "jour_lib": "Hier" if jf == hier else "Le " + long(jf),
+            "total": f1(T), "total_e": euros(T), "chauffage": f1(C), "chauffage_e": euros(C), "pct": pct(C, T),
+            "jour": {"tot": f1(jt), "tot_e": euros(jt), "ch": f1(jc), "ch_e": euros(jc), "pct": pct(jc, jt)},
             "rad": sorted([{"nom": nom, "kwh": round(sum(par_rad[i].values()), 1), "texte": f1(sum(par_rad[i].values()))}
                            for nom, i in rads], key=lambda x: -x["kwh"]),
-            "hier": {"date": f"{maison.JOURS[jh.weekday()]} {jh.day}", "tot": f1(ht), "ch": f1(hc), "pct": pct(hc, ht)},
-            "aujourdhui": f1(auj), "calcule": now.strftime("%H:%M")}
+            "aujourdhui": f1(auj), "aujourdhui_e": euros(auj), "prix": f"{prix_kwh():.3f}".replace(".", ","),
+            "calcule": now.strftime("%H:%M")}
 
 
-def energie(CFG, periode):
-    """Résultat mis en cache 10 minutes par période."""
-    v = _CACHE.get(periode)
+def energie(CFG, fin=None, n=7):
+    """Résultat mis en cache 10 minutes par couple (jour de fin, nombre de jours)."""
+    cle = f"{fin or ''}/{n}"
+    v = _CACHE.get(cle)
     if v and time.time() - v[0] < 600:
         return v[1]
-    r = calculer(CFG, periode)
-    _CACHE[r["periode"]] = (time.time(), r)
+    r = calculer(CFG, fin, n)
+    if len(_CACHE) > 50:
+        _CACHE.clear()
+    _CACHE[cle] = (time.time(), r)
     return r
 
 
 def resume_accueil(CFG):
     """Énergie d'hier pour la tuile de l'accueil : jamais bloquant (calcul dans un fil séparé)."""
-    v = _CACHE.get("j7")
+    v = _CACHE.get("/7")
     if (not v or time.time() - v[0] > 600) and not _ACCUEIL["en_cours"] and radiateurs(CFG):
         _ACCUEIL["en_cours"] = True
 
         def fil():
             try:
-                energie(CFG, "j7")
+                energie(CFG, None, 7)
             except Exception as exc:
                 print(f"Énergie indisponible : {exc}", flush=True)
             finally:
                 _ACCUEIL["en_cours"] = False
         threading.Thread(target=fil, daemon=True).start()
-    return v[1]["hier"] if v else None
+    if not v:
+        return None
+    r = v[1]
+    # dernier jour transmis par le Linky (Enedis livre la veille le matin)
+    j = next((x for x in reversed(r["jours"]) if x["tot"] is not None), None)
+    if j is None:
+        d = r["jours"][-1] if r["jours"] else None
+        return d and {"date": d["lab"], "tot": None, "ch": maison.fmt(d["ch"], 1)}
+    return {"date": j["lab"], "tot": maison.fmt(j["tot"], 1), "ch": maison.fmt(j["ch"], 1), "tot_e": euros(j["tot"])}
