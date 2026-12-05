@@ -239,7 +239,7 @@ pieces:
 eau_chaude:
   commande: switch.atelier_chauffe_eau          # on = mode nuit (heures creuses), off = arrêté
   alimentation: switch.prise_chauffe_eau_switch_3   # prise du boîtier Tydom ; coupée = maison en veille
-  guide: eau                  # fiche « Le régler à la main »
+  guide: eau-manuel           # fiche « Régler l’eau chaude à la main » (contacteur I / AUTO / 0)
   depannage: eau-chaude       # questionnaire « Pas d'eau chaude ? » (affiché s'il existe dans le guide)
 
 # État du WiFi affiché sur l'accueil (lecture seule) : WiFi de la box + répéteurs (prises)

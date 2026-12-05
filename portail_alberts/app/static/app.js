@@ -211,7 +211,7 @@ function accueil() {
     <div class="grille g5">${E.pieces.map(cartePiece).join('')}</div>`;
 }
 const EAU_COUL = { nuit: ['#E4F1EA', '#2F6B4F'], arret: ['#EEF1F3', '#56656F'], coupe: ['#FDF3D7', '#6B5A1E'] };
-const lienGuide = id => id && toutesFiches(S.guide).some(f => f.id === id) ? '#/guide/' + encodeURIComponent(id) : null;
+const lienGuide = (id, repli) => id && toutesFiches(S.guide).some(f => f.id === id) ? '#/guide/' + encodeURIComponent(id) : repli ? lienGuide(repli) : null;
 const lienDep = id => id && (S.guide?.depannages || []).some(d => d.id === id) ? '#/depannage/' + encodeURIComponent(id) : null;
 // État de la maison (lecture seule) : WiFi, portes d'entrée, eau chaude, énergie
 function etatMaison() {
@@ -228,7 +228,7 @@ function etatMaison() {
   });
   if (E.eau_chaude) {
     const e = E.eau_chaude, c = EAU_COUL[e.etat] || EAU_COUL.coupe;
-    t.push(tuile(lienGuide(e.guide) || '#/energie', 'goutte', '#1E7FAE', 'Eau chaude', e.texte, 'Réglage : voir le guide', false).replace(`color:#1E7FAE">${esc(e.texte)}`, `color:${c[1]}">${esc(e.texte)}`));
+    t.push(tuile(lienGuide(e.guide, 'eau') || '#/energie', 'goutte', '#1E7FAE', 'Eau chaude', e.texte, 'Réglage : voir le guide', false).replace(`color:#1E7FAE">${esc(e.texte)}`, `color:${c[1]}">${esc(e.texte)}`));
   }
   const H = E.energie_hier;
   t.push(tuile('#/energie', 'eclair', '#A3376F', H ? 'Énergie ' + (H.date || 'hier') : 'Énergie', H && H.tot ? H.tot + ' kWh' : H && H.ch ? H.ch + ' kWh' : '—',
@@ -398,7 +398,7 @@ const PERIODES = [['j7', '7 jours'], ['j30', '30 jours'], ['m12', '12 mois']];
 function carteEauChaude() {
   const e = S.etat?.eau_chaude;
   if (!e) return '';
-  const c = EAU_COUL[e.etat] || EAU_COUL.coupe, g = lienGuide(e.guide), d = lienDep(e.depannage);
+  const c = EAU_COUL[e.etat] || EAU_COUL.coupe, g = lienGuide(e.guide, 'eau'), d = lienDep(e.depannage);
   return `<section class="carte"><div class="ligne">${ic('goutte', 24, '#1E7FAE', 2.2)}<h2 style="flex:1;margin:0">Eau chaude</h2>${pastille(e.texte, c)}</div>
     <p class="doux petit" style="margin:8px 0 4px">${esc(e.aide)}</p><p class="petit" style="margin:0 0 10px">Le ballon se règle à la main, sur place. Le portail affiche seulement son état.</p>
     <div class="boutons">${g ? `<a class="bouton jaune" href="${g}">${ic('guide', 18, '#22303A')}Le régler à la main</a>` : ''}${d ? `<a class="bouton" href="${d}">Pas d’eau chaude ?</a>` : ''}</div></section>`;
