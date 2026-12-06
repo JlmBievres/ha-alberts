@@ -89,10 +89,11 @@ function enFond(cle, url, duree) {
   if ((v && Date.now() - v._t < duree) || S['_' + cle]) return v;
   S['_' + cle] = true;
   api(url).then(d => { d._t = Date.now(); S[cle] = d; }, () => { if (!S[cle]) S[cle] = { _t: Date.now(), _ko: true }; })
-    .finally(() => { delete S['_' + cle]; if (route().r === 'radiateur') rendre(false); });
+    .finally(() => { delete S['_' + cle]; if (['radiateur', 'appareil'].includes(route().r)) rendre(false); });
   return v;
 }
-const urlRad = (id, mois) => `/api/radiateur?piece=${encodeURIComponent(id)}${mois ? '&mois=' + mois : ''}`;
+const urlRad = (id, mois, app) => `/api/radiateur?piece=${encodeURIComponent(id)}${mois ? '&mois=' + mois : ''}${app ? '&appareil=' + encodeURIComponent(app) : ''}`;
+const euro = (kwh, prix) => kwh == null ? '' : (kwh * prix).toFixed(2).replace('.', ',') + ' €';
 
 async function chargerGuide() {
   try {
@@ -160,14 +161,14 @@ const route = () => { const [r = '', a = '', b = ''] = location.hash.replace(/^#
 window.addEventListener('hashchange', () => { S.pile++; rendre(true); });
 const MENU = [['', 'maison', 'Maison', 'bleu'], ['lumieres', 'lumieres', 'Lumières', 'bleu'], ['energie', 'eclair', 'Énergie', 'violet'], ['meteo', 'meteo', 'Météo', 'violet'],
   ['guide', 'guide', 'Guide', 'jaune'], ['prises', 'prise', 'Prises', 'ardoise']];
-const ACTIF = { '': '', piece: '', radiateur: '', lumieres: 'lumieres', energie: 'energie', meteo: 'meteo', guide: 'guide', depannage: 'guide', prises: 'prises' };
+const ACTIF = { '': '', piece: '', radiateur: '', appareil: '', lumieres: 'lumieres', energie: 'energie', meteo: 'meteo', guide: 'guide', depannage: 'guide', prises: 'prises' };
 function menu(r) {
   const actif = ACTIF[r] ?? '';
   $('#menu').innerHTML = `<a class="marque" href="#/">${LOGO}<span><b>Les Alberts</b><small>MONTGENÈVRE</small></span></a>` +
     MENU.map(([h, i, l, c]) => `<a class="it s-${c}${h === actif ? ' on' : ''}" href="#/${h}"${h === actif ? ' aria-current="page"' : ''}>${ic(i, 24)}${l}</a>`).join('');
   $('#onglets').innerHTML = MENU.map(([h, i, l, c]) => `<a class="s-${c}${h === actif ? ' on' : ''}" href="#/${h}">${ic(i)}${l}</a>`).join('');
 }
-const VUES = { '': accueil, piece: vuePiece, radiateur: vueRadiateur, lumieres: vueLumieres, energie: vueEnergie, meteo: vueMeteo, guide: vueGuide, depannage: vueDepannage, prises: vuePrises };
+const VUES = { '': accueil, piece: vuePiece, radiateur: vueRadiateur, appareil: vueAppareil, lumieres: vueLumieres, energie: vueEnergie, meteo: vueMeteo, guide: vueGuide, depannage: vueDepannage, prises: vuePrises };
 const STATIQUES = new Set(['energie', 'guide', 'depannage', 'meteo']);
 
 async function rendre(nouvelle = true) {
@@ -271,7 +272,8 @@ function ligneConso(p) {
 }
 const ICONE_INFO = { goutte: 'goutte', vent: 'vent', thermo: 'chauffage' };
 function lignesInfos(p) {
-  const l = p.infos.filter(i => i.etat !== 'mesure').map(i => `<span class="ligne-ch">${ic(ICONE_INFO[i.icone] || 'info', 16, '#56656F')}${esc(i.nom)} : ${esc(i.texte.toLowerCase())}</span>`);
+  const l = p.infos.filter(i => i.etat !== 'mesure').map(i => `<span class="ligne-ch">${ic(ICONE_INFO[i.icone] || 'info', 16, '#56656F')}${esc(i.nom)} : ${esc(i.texte.toLowerCase())}</span>` +
+    (i.conso ? `<span class="ligne-ch conso">${ic('eclair', 16, '#8A6A00', 2.2)}<span><b>${i.conso.w == null ? '—' : esc(i.conso.w) + ' W'}</b> · ${i.conso.kwh24 == null ? '— kWh' : esc(i.conso.kwh24) + ' kWh'} <span class="doux">sur 24 h</span></span></span>` : ''));
   if (p.ventilation) l.push(`<span class="ligne-ch">${ic('vent', 16, '#56656F')}Ventilation : ${p.ventilation.on ? 'en marche' : 'arrêtée'}</span>`);
   if (p.porte) {
     const o = p.porte.etat === 'ouverte', k = p.porte.etat === 'inconnu';
@@ -307,7 +309,8 @@ function vuePiece(id) {
   if (p.chauffage?.type === 'non_pilote') col.push(carteInfo('chauffage', '#3A6EA5', 'Radiateur pas encore piloté', 'Réglez-le directement sur son boîtier.', p.guide.chauffage));
   if (p.ventilation) col.push(carteVentilation(p));
   if (p.porte) col.push(cartePorte(p));
-  p.infos.forEach(i => col.push(carteInfo(ICONE_INFO[i.icone] || 'info', i.etat === 'on' ? '#2F6B4F' : '#56656F', i.nom, i.texte + (i.aide ? ' — ' + i.aide : ''), i.guide)));
+  p.infos.filter(i => i.conso).forEach(i => col.push(carteAppareil(p, i)));
+  p.infos.filter(i => !i.conso).forEach(i => col.push(carteInfo(ICONE_INFO[i.icone] || 'info', i.etat === 'on' ? '#2F6B4F' : '#56656F', i.nom, i.texte + (i.aide ? ' — ' + i.aide : ''), i.guide)));
   if (p.conseils.length) col.push(`<div class="carte"><h2>Bon à savoir</h2><ul style="margin:0;padding-left:20px;line-height:1.6">${p.conseils.map(c => `<li>${esc(c)}</li>`).join('')}</ul></div>`);
   let gauche = panneauLumieres(p);
   if (p.lumiere.etat === 'none' && col.length) { gauche = col.shift(); col.push(panneauLumieres(p)); }
@@ -317,6 +320,16 @@ function vuePiece(id) {
      <style>@media (max-width:899px){#g-piece{grid-template-columns:minmax(0,1fr)!important}}</style>`;
 }
 const SUR = { convecteur: 'Pièce', poele: 'Pièce · avec poêle', sans_chauffage: 'Pièce · sans chauffage', non_pilote: 'Chambre', passage: 'Passage · éclairage automatique' };
+// Appareil mesuré (déshumidificateur) : état, puissance, 24 h, lien vers le détail
+function carteAppareil(p, i) {
+  const k = i.conso, on = i.etat === 'on';
+  enFond(`app_${p.id}_${i.id}_`, urlRad(p.id, '', i.id), 120000);
+  return `<section class="carte"><div class="ligne">${ic(ICONE_INFO[i.icone] || 'info', 24, '#1E7FAE', 2.2)}<h2 style="flex:1;margin:0">${esc(i.nom)}</h2>${pastille(i.texte, on ? ['#E4F1EA', '#2F6B4F'] : ['#EEF1F3', '#56656F'])}${aide(i.guide)}</div>
+    ${i.aide ? `<p class="explic">${esc(i.aide)}</p>` : ''}
+    <a class="conso-radiateur lien-detail" href="#/appareil/${encodeURIComponent(p.id + ':' + i.id)}" aria-label="Détail : puissance et consommation"><div>${ic('eclair', 20, '#8A6A00', 2.2)}<span><small>En ce moment</small><b>${k.w == null ? '—' : esc(k.w) + ' W'}</b></span></div>
+    <div>${ic('horloge', 20, '#3A6EA5', 2.2)}<span><small>Sur les dernières 24 h</small><b>${k.kwh24 == null ? 'Indisponible' : esc(k.kwh24) + ' kWh'}</b>${k.e24 ? `<small>≈ ${esc(k.e24)}</small>` : ''}</span></div>
+    <span class="detail">Détail ${ic('suite', 18, '#3A6EA5', 2.6)}</span></a></section>`;
+}
 function carteInfo(icone, coul, titre, texte, guide) {
   return `<div class="carte ligne" style="align-items:flex-start">${ic(icone, 22, coul)}<div style="flex:1"><b>${esc(titre)}</b><div class="doux petit">${esc(texte)}</div></div>${aide(guide)}</div>`;
 }
@@ -471,6 +484,52 @@ async function vueRadiateur(id, mois) {
   return h + `<div class="grille g2" style="align-items:start"><div class="col">${gauche}</div><div class="col">${droite}</div></div>`;
 }
 
+// ------------------------------------------------------------------ détail d'un appareil mesuré
+async function vueAppareil(cle, mois) {
+  const [pid, aid] = (cle || '').split(':');
+  const p = S.etat.pieces.find(x => x.id === pid), i = p && p.infos.find(x => x.id === aid);
+  if (!i || !i.conso) return bandeau('bleu', 'Appareil', 'Appareil inconnu', { retour: '#/' });
+  const k = i.conso, base = '#/appareil/' + encodeURIComponent(cle);
+  const R0 = enFond(`app_${pid}_${aid}_${mois || ''}`, urlRad(pid, mois, aid), 120000), R = R0 && !R0._ko ? R0 : null;
+  const h = bandeau('bleu', esc(p.nom), esc(i.nom), { retour: '#/piece/' + encodeURIComponent(pid), droite: p.h ? `<span class="droite"><b>${esc(p.h)}</b>d’humidité</span>` : '' });
+  const cst = [['Humidité de la pièce', p.h || '—'], ['Seuil de démarrage', i.seuil ? i.seuil + ' %' : '—'], ['Plage automatique', i.plage || '—'], ['État', i.texte],
+    ['Puissance en ce moment', k.w != null ? k.w + ' W' : '—'], ['Sur les dernières 24 h', k.kwh24 != null ? `${k.kwh24} kWh${k.e24 ? ' ≈ ' + k.e24 : ''}` : '—']];
+  const gauche = `<section class="carte"><h2>Constantes</h2>${cst.map(([l, v]) => `<div class="ligne-cst"><span class="doux">${l}</span><b>${esc(v)}</b></div>`).join('')}</section>
+    <section class="carte"><h2>Fonctionnement</h2><div class="rappel-pilote" style="display:flex;gap:10px;align-items:flex-start">${ic('goutte', 22, '#1E7FAE', 2.2)}<span>${esc(i.aide || '')} Rien à faire de votre côté.</span></div>
+      <p class="doux petit" style="margin:10px 0 0">Le portail affiche la consommation sans commander l’appareil. Montants estimés au prix moyen de ${R ? String(R.prix_kwh).replace('.', ',') : '0,237'} € le kWh.</p></section>`;
+  let droite = '';
+  if (!R0) droite = `<section class="carte"><h2>Sur 24 heures</h2><p class="doux">Lecture de l’historique…</p></section><section class="carte doux">Lecture de la consommation du mois…</section>`;
+  else if (!R) droite = '<section class="carte doux">Historique indisponible pour le moment. Réessayez dans un instant.</section>';
+  else droite = histoDetail(R, k, base, '#1E7FAE', '30,127,174', i.seuil);
+  return h + `<div class="grille g2" style="align-items:start"><div class="col">${gauche}</div><div class="col">${droite}</div></div>`;
+}
+// Courbe 24 h (puissance, humidité en option) et calendrier du mois, en kWh et en €
+function histoDetail(R, k, base, coul, rgb, seuil) {
+  const W = 480, Hh = 120, pts = R.puissance || [], mx = Math.max(100, ...pts.map(x => x[1])), hu = R.humidite || [];
+  const ligne = (arr, f) => arr.map(([t, v], i) => (i ? ' L' : 'M') + (t / 24 * W).toFixed(1) + ' ' + f(v).toFixed(1)).join('');
+  const yW = v => Hh - 6 - v / mx * (Hh - 16);
+  const hmin = Math.min(50, ...hu.map(x => x[1])), hmax = Math.max(70, ...hu.map(x => x[1])), yH = v => Hh - 6 - (v - hmin) / (hmax - hmin) * (Hh - 16);
+  const kwh24 = pts.length > 1 ? pts.reduce((s, [, v]) => s + v, 0) / 12 / 1000 : null;
+  const courbe = pts.length ? `<svg viewBox="0 0 ${W} ${Hh}" width="100%" preserveAspectRatio="none" role="img" aria-label="Puissance sur les dernières 24 heures, jusqu’à ${Math.round(mx)} W" style="display:block;height:120px">
+      <line x1="0" y1="${Hh - 6}" x2="${W}" y2="${Hh - 6}" stroke="#DCE3E8"/><path d="${ligne(pts, yW)} L${W} ${Hh - 6} L0 ${Hh - 6}Z" fill="rgba(${rgb},.12)"/><path d="${ligne(pts, yW)}" fill="none" stroke="${coul}" stroke-width="2"/>
+      ${hu.length ? `<path d="${ligne(hu, yH)}" fill="none" stroke="#7A4E24" stroke-width="1.6" stroke-dasharray="4 3"/>${seuil ? `<line x1="0" x2="${W}" y1="${yH(seuil).toFixed(1)}" y2="${yH(seuil).toFixed(1)}" stroke="#7A4E24" opacity=".35"/>` : ''}` : ''}</svg>
+      <div class="ligne doux petit" style="justify-content:space-between"><span>il y a 24 h</span><span>maintenant</span></div>
+      <div class="ligne doux petit" style="gap:16px;flex-wrap:wrap"><span><b style="color:${coul}">━</b> Puissance (W, max ${Math.round(mx)} W)</span>${hu.length ? `<span><b style="color:#7A4E24">┄</b> Humidité${seuil ? ` (seuil ${seuil} %)` : ''}</span>` : ''}</div>` : '<p class="doux">Pas d’historique de puissance.</p>';
+  const connus = R.jours.filter(v => v != null), vmax = Math.max(0.1, ...connus), tot = connus.reduce((a, b) => a + b, 0);
+  const cases = Array.from({ length: R.premier }, () => '<span></span>').concat(R.jours.map((v, i) => {
+    const bg = v == null ? 'var(--fond)' : `rgba(${rgb},${(0.08 + v / vmax * 0.55).toFixed(2)})`;
+    return `<span class="jour-cal euros${R.aujourdhui === i + 1 ? ' auj' : ''}" style="background:${bg}"><small>${i + 1}</small><b>${v == null ? '' : v.toFixed(1).replace('.', ',')}</b><small class="e">${v == null ? '' : euro(v, R.prix_kwh)}</small></span>`;
+  })).join('');
+  return `<section class="carte"><div class="ligne"><h2 style="flex:1;margin:0">Sur 24 heures</h2></div>
+      <div class="ligne" style="gap:22px;margin:4px 0 6px"><span><b style="font-size:26px">${k.w != null ? esc(k.w) + ' W' : '—'}</b> <span class="doux">maintenant</span></span>
+        ${kwh24 != null ? `<span><b style="font-size:26px">${kwh24.toFixed(1).replace('.', ',')} kWh</b> <span class="doux">≈ ${euro(kwh24, R.prix_kwh)}</span></span>` : ''}</div>${courbe}</section>
+    <section class="carte"><div class="ligne cal-nav"><a class="bouton" href="${base}/${R.prec}" aria-label="Mois précédent">‹</a>
+      <div style="flex:1;text-align:center"><b>${esc(R.mois_lib)}</b><br><span class="doux petit">${connus.length ? `${esc(R.total)} kWh ≈ ${euro(tot, R.prix_kwh)} sur le mois` : 'Pas de mesure ce mois-ci'}</span></div>
+      ${R.suiv ? `<a class="bouton" href="${base}/${R.suiv}" aria-label="Mois suivant">›</a>` : '<span class="bouton" aria-hidden="true" style="visibility:hidden">›</span>'}</div>
+      <div class="cal"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span>${cases}</div>
+      ${R.max_jour ? `<p class="petit" style="margin:8px 0 0">Jour le plus élevé : le ${R.max_jour}, ${String(R.max).replace('.', ',')} kWh ≈ ${euro(R.max, R.prix_kwh)}.</p>` : ''}</section>`;
+}
+
 // ------------------------------------------------------------------ énergie
 function carteEauChaude() {
   const e = S.etat?.eau_chaude;
@@ -488,8 +547,9 @@ function graphe(jours) {
   for (let v = 0; v <= top; v += step) g += `<line x1="40" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#DCE3E8"/><text x="34" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#56656F">${v}</text>`;
   jours.forEach((j, i) => {
     const x = x0 + i * (bw + gap), t = j.tot ?? j.ch, lab = n <= 12 || i % 5 === 0 || i === n - 1;
-    g += `<g><title>${esc(j.lab)} : ${j.tot == null ? 'Linky pas encore transmis' : String(j.tot).replace('.', ',') + ' kWh'}, chauffage ${String(j.ch).replace('.', ',')} kWh</title>
-      ${t > j.ch ? `<rect x="${x}" y="${y(t)}" width="${bw}" height="${y(j.ch) - y(t)}" fill="#A9CBE6"/>` : ''}<rect x="${x}" y="${y(j.ch)}" width="${bw}" height="${H - y(j.ch)}" fill="#1E5A8A"/>
+    g += `<g><title>${esc(j.lab)} : ${j.tot == null ? 'Linky pas encore transmis' : String(j.tot).replace('.', ',') + ' kWh'}, chauffage ${String(j.ch).replace('.', ',')} kWh${j.ap ? ', déshumidificateur ' + String(j.ap).replace('.', ',') + ' kWh' : ''}</title>
+      ${t > j.ch + (j.ap || 0) ? `<rect x="${x}" y="${y(t)}" width="${bw}" height="${y(j.ch + (j.ap || 0)) - y(t)}" fill="#A9CBE6"/>` : ''}<rect x="${x}" y="${y(j.ch)}" width="${bw}" height="${H - y(j.ch)}" fill="#1E5A8A"/>
+      ${j.ap ? `<rect x="${x}" y="${y(j.ch + j.ap)}" width="${bw}" height="${y(j.ch) - y(j.ch + j.ap)}" fill="#2FA0C8"/>` : ''}
       ${j.tot == null ? `<rect x="${x}" y="${y(Math.max(j.ch, top * .04))}" width="${bw}" height="1" fill="#A9CBE6"/>` : ''}</g>
       ${lab ? `<text x="${x + bw / 2}" y="${H + 18}" text-anchor="middle" font-size="11" fill="#56656F">${esc(j.lab)}</text>` : ''}`;
   });
@@ -505,7 +565,7 @@ async function vueEnergie(fin, nTxt) {
   const lien = (d, k) => `#/energie/${d}/${k}`;
   const ctrl = `<div class="ctrl-energie"><label class="champ">Jour<input type="date" value="${N.fin}" max="${N.hier}" data-energie-n="${n}" aria-label="Dernier jour affiché"></label>
     <div class="champ"><span>Nombre de jours</span><div class="pas"><a class="bouton" href="${lien(N.fin, Math.max(1, n - 1))}" aria-label="Un jour de moins"${n <= 1 ? ' aria-disabled="true"' : ''}>−</a><b>${n} jour${n > 1 ? 's' : ''}</b><a class="bouton" href="${lien(N.fin, Math.min(30, n + 1))}" aria-label="Un jour de plus"${n >= 30 ? ' aria-disabled="true"' : ''}>+</a></div></div>
-    <div class="legende"><span><i style="background:#1E5A8A"></i>Chauffage électrique</span>${N.linky ? '<span><i style="background:#A9CBE6"></i>Autres usages</span>' : ''}</div></div>`;
+    <div class="legende"><span><i style="background:#1E5A8A"></i>Chauffage électrique</span>${(N.app || []).length ? '<span><i style="background:#2FA0C8"></i>Déshumidificateur</span>' : ''}${N.linky ? '<span><i style="background:#A9CBE6"></i>Autres usages</span>' : ''}</div></div>`;
   const J = N.jour, rmax = Math.max(0.01, ...N.rad.map(r => r.kwh));
   const kpi = (t, v, e, s, c) => `<div class="kpi"><span>${t}</span><b${c ? ` style="color:${c}"` : ''}>${v}</b>${e ? `<em>${esc(e)}</em>` : ''}<small>${s}</small></div>`;
   const tuiles = `<div class="kpis">${N.linky ? kpi(`${esc(N.jour_lib)}, toute la maison`, J.tot ? esc(J.tot) + ' kWh' : '—', J.tot_e, J.tot ? 'Relevé du compteur Linky' : 'Pas encore transmis par Enedis') : ''}
@@ -516,6 +576,8 @@ async function vueEnergie(fin, nTxt) {
   const droiteCol = `<section class="carte"><h2 style="margin-bottom:0">Chauffage par radiateur</h2><div class="doux petit" style="margin-bottom:10px">Sur ${n > 1 ? n + ' jours' : esc(N.lib)}</div>
       ${N.rad.map(r => `<a class="barre-rad lien-rad" href="#/radiateur/${encodeURIComponent(r.piece || '')}" aria-label="Détail du radiateur ${esc(r.nom)}"><div class="ligne"><span style="flex:1">${esc(r.nom)}</span><b>${esc(r.texte)} kWh</b>${ic('suite', 16, '#3A6EA5', 2.6)}</div><div class="jauge"><div style="width:${Math.round(100 * r.kwh / rmax)}%"></div></div></a>`).join('')}
       <div class="doux petit ligne" style="align-items:flex-start;margin-top:8px">${ic('info', 16, '#56656F')}<span>Chambre Refuge : radiateur pas encore piloté, sa consommation est comprise dans « autres usages ».</span></div></section>
+    ${(N.app || []).length ? `<section class="carte"><h2 style="margin-bottom:0">Autres appareils mesurés</h2><div class="doux petit" style="margin-bottom:10px">Sur ${n > 1 ? n + ' jours' : esc(N.lib)} · ${esc(N.jour_lib.toLowerCase())} : ${N.app.map(a => `${esc(a.nom.toLowerCase())} ${esc(a.hier)} kWh ${esc(a.hier_e || '')}`).join(', ')}</div>
+      ${N.app.map(a => `<a class="barre-rad lien-rad" href="#/appareil/${encodeURIComponent(a.piece + ':' + a.id)}" aria-label="Détail : ${esc(a.nom)}"><div class="ligne"><span style="flex:1">${esc(a.nom)}</span><b>${esc(a.texte)} kWh</b><span class="doux petit">${esc(a.e || '')}</span>${ic('suite', 16, '#3A6EA5', 2.6)}</div><div class="jauge"><div style="width:100%;background:#2FA0C8"></div></div></a>`).join('')}</section>` : ''}
     <section class="carte ligne">${ic('horloge', 24, '#3A6EA5')}<div style="flex:1"><b>Aujourd’hui, radiateurs</b><div class="doux petit">Mesuré en direct depuis minuit · ${esc(N.aujourdhui_e || '')}</div></div><span class="gros">${esc(N.aujourdhui)} kWh</span></section>
     ${carteEauChaude()}`;
   return h + ctrl + `<div class="grille" style="grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);align-items:start" id="g-energie"><div class="col">${gauche}</div><div class="col">${droiteCol}</div></div>`;

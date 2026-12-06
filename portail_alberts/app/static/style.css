@@ -485,3 +485,7 @@ a.lien-rad .ligne{gap:6px}
 .bmodes button.bmode:active{transform:translateY(1px)}
 .bmodes button.bmode.on{background:var(--bg);border:2px solid var(--c);color:var(--t);box-shadow:0 2px 6px rgba(34,48,58,.12)}
 .bmodes button.bmode.on span{color:var(--t);font-weight:800}
+
+/* 0.9.4 : appareils mesurés (déshumidificateur) */
+.jour-cal.euros{height:52px}
+.jour-cal small.e{font-size:11px;color:#0E3A4D}

@@ -185,7 +185,7 @@ def entites(CFG):
         ids += pe if isinstance(pe, list) else [pe]
         ids += [l["entite"] for l in p.get("lampes") or []]
         ids += [s["entite"] for g in p.get("scenes") or [] for s in g["liste"]]
-        ids += [x for i in p.get("infos") or [] for x in (i.get("entite"), i.get("mesure"), i.get("mesure2"))]
+        ids += [x for i in p.get("infos") or [] for x in (i.get("entite"), i.get("mesure"), i.get("mesure2"), i.get("puissance"))]
     EC = CFG.get("eau_chaude") or {}
     ids += [EC.get("commande"), EC.get("alimentation")]
     W = CFG.get("wifi") or {}
@@ -255,6 +255,14 @@ GUIDE_DEFAUT = {"poele": {"chauffage": "poele-ecran"},
 # ------------------------------------------------- consommation des convecteurs sur 24 h
 # Somme des variations horaires du compteur kWh (statistiques long terme de HA), recalculée
 # toutes les 10 minutes dans un fil séparé pour ne jamais ralentir l'affichage.
+def prix():
+    try:
+        from guide import options
+        return float(options().get("prix_kwh") or 0.237)
+    except Exception:
+        return 0.237
+
+
 CONSO24 = {"valeurs": {}, "calcul": 0, "en_cours": False, "erreur": None}
 
 
@@ -283,6 +291,7 @@ def _calcul_conso24(ids):
 
 def rafraichir_conso24(CFG):
     ids = [(p.get("convecteur") or {}).get("consommation") for p in CFG["pieces"]]
+    ids += [i.get("consommation") for p in CFG["pieces"] for i in p.get("infos") or []]
     ids = [i for i in ids if i]
     if ids and not CONSO24["en_cours"] and time.time() - CONSO24["calcul"] > 600:
         CONSO24["en_cours"] = True
@@ -393,7 +402,13 @@ def analyser(CFG):
                 st = etat(i["entite"])
                 e = "ko" if st in INDISPO else ("on" if st == "on" else "off")
                 txt = i.get("indispo", "Indisponible") if e == "ko" else i.get(e, "En marche" if e == "on" else "Arrêté")
-                infos.append({"nom": i["nom"], "icone": i.get("icone", ""), "texte": txt, "etat": e, "aide": i.get("aide", ""), "guide": i.get("guide")})
+                x = {"nom": i["nom"], "icone": i.get("icone", ""), "texte": txt, "etat": e, "aide": i.get("aide", ""), "guide": i.get("guide")}
+                if i.get("consommation") and i.get("id"):      # appareil mesuré : détail comme un radiateur
+                    w, k24 = num(i.get("puissance")), CONSO24["valeurs"].get(i["consommation"])
+                    x.update(id=i["id"], seuil=i.get("seuil"), plage=i.get("plage", ""),
+                             conso={"w": None if w is None else fmt(w, 0), "kwh24": None if k24 is None else fmt(k24, 1 if k24 < 10 else 0),
+                                    "e24": None if k24 is None else f"{k24 * prix():.2f}".replace(".", ",") + " €"})
+                infos.append(x)
         d["infos"] = infos
         po = p.get("porte")
         if po:

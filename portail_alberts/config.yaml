@@ -1,5 +1,5 @@
 name: Portail Les Alberts
-version: "0.9.3"
+version: "0.9.4"
 slug: portail_alberts
 description: Portail voyageurs - pièces à jour (lumières, scènes Hue, chauffage), chauffage de la maison, météo, guide, prises, énergie (Linky)
 arch:

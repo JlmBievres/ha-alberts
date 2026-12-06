@@ -57,6 +57,12 @@ def radiateurs(CFG):
             if (p.get("convecteur") or {}).get("consommation")]
 
 
+def appareils(CFG):
+    """Appareils mesurés hors chauffage (ex. déshumidificateur) : (nom, statistique, pièce, id)."""
+    return [(i["nom"], i["consommation"], p["id"], i["id"]) for p in CFG["pieces"] for i in p.get("infos") or []
+            if i.get("consommation") and i.get("id")]
+
+
 def piece_de(CFG, conso):
     return next((p["id"] for p in CFG["pieces"] if (p.get("convecteur") or {}).get("consommation") == conso), "")
 
@@ -101,7 +107,8 @@ def calculer(CFG, fin=None, n=7):
     cle = lambda t: t.date()
     rads = radiateurs(CFG)
     lid = statistique_linky()
-    ids = [i for _, i in rads] + ([lid] if lid else [])
+    apps = appareils(CFG)
+    ids = [i for _, i in rads] + [a[1] for a in apps] + ([lid] if lid else [])
     q = lambda deb, fi, p: {"type": "recorder/statistics_during_period", "start_time": deb.isoformat(), "end_time": fi.isoformat(),
                              "statistic_ids": ids, "period": p, "types": ["change"], "units": {"energy": "kWh"}}
     r_per, r_auj = _requetes([q(debut, dfin, "day"), q(j0, now, "hour")])
@@ -112,7 +119,9 @@ def calculer(CFG, fin=None, n=7):
     par_rad = {i: _par_cle((r_per or {}).get(i), cle) for _, i in rads}
     ch = {k: sum(par_rad[i].get(k, 0) for _, i in rads) for k in cles}
     lab = (lambda k: maison.JOURS[k.weekday()] + f" {k.day}") if n <= 10 else (lambda k: f"{k.day}/{k.month}")
-    jours = [{"lab": lab(k), "tot": None if k not in tot else round(tot[k], 2), "ch": round(ch[k], 2)} for k in cles]
+    par_app = {a[1]: _par_cle((r_per or {}).get(a[1]), cle) for a in apps}
+    ap = {k: sum(par_app[a[1]].get(k, 0) for a in apps) for k in cles}
+    jours = [{"lab": lab(k), "tot": None if k not in tot else round(tot[k], 2), "ch": round(ch[k], 2), "ap": round(ap[k], 2)} for k in cles]
     T = sum(tot.values()) if tot else None
     C = sum(ch.values())
     jt, jc = tot.get(jf), ch.get(jf, 0)
@@ -128,6 +137,9 @@ def calculer(CFG, fin=None, n=7):
             "jour": {"tot": f1(jt), "tot_e": euros(jt), "ch": f1(jc), "ch_e": euros(jc), "pct": pct(jc, jt)},
             "rad": sorted([{"nom": nom, "piece": piece_de(CFG, i), "kwh": round(sum(par_rad[i].values()), 1), "texte": f1(sum(par_rad[i].values()))}
                            for nom, i in rads], key=lambda x: -x["kwh"]),
+            "app": [{"nom": nom, "piece": pid, "id": aid, "kwh": round(sum(par_app[i].values()), 1), "texte": f1(sum(par_app[i].values())),
+                     "e": euros(sum(par_app[i].values())), "hier": f1(par_app[i].get(jf, 0)), "hier_e": euros(par_app[i].get(jf, 0))}
+                    for nom, i, pid, aid in apps],
             "aujourdhui": f1(auj), "aujourdhui_e": euros(auj), "prix": f"{prix_kwh():.3f}".replace(".", ","),
             "calcule": now.strftime("%H:%M")}
 
@@ -208,12 +220,18 @@ def _cache(cle):
     return v[2] if v and time.time() - v[0] < v[1] else None
 
 
-def radiateur(CFG, pid, mois=None):
-    """Détail d'un radiateur piloté : puissance sur 24 h et consommation par jour du mois."""
-    p = next((x for x in CFG["pieces"] if x["id"] == pid and x.get("convecteur")), None)
+def radiateur(CFG, pid, mois=None, aid=None):
+    """Détail d'un radiateur piloté, ou d'un appareil mesuré (aid) : puissance sur 24 h et consommation par jour du mois."""
+    p = next((x for x in CFG["pieces"] if x["id"] == pid), None)
     if not p:
         return None
-    c = p["convecteur"]
+    if aid:
+        c = next((i for i in p.get("infos") or [] if i.get("id") == aid and i.get("consommation")), None)
+    else:
+        c = p.get("convecteur")
+    if not c:
+        return None
+    hum = p.get("humidite") if aid else None
     now = maison.maintenant()
     j0 = now.replace(hour=0, minute=0, second=0, microsecond=0)
     try:
@@ -226,10 +244,14 @@ def radiateur(CFG, pid, mois=None):
     finm = (debm + timedelta(days=32)).replace(day=1)
     passe = finm <= j0
     d24 = now - timedelta(hours=24)
-    cm, cp = f"m/{pid}/{debm:%Y-%m}", f"p/{pid}"
+    cm, cp, ch = f"m/{pid}/{aid}/{debm:%Y-%m}", f"p/{pid}/{aid}", f"h/{pid}"
     with _RAD_VERROU:
-        rm, rp = _cache(cm), _cache(cp)
+        rm, rp, rh = _cache(cm), _cache(cp), (_cache(ch) if hum else [])
         reqs, quoi = [], []
+        if rh is None:
+            reqs.append({"type": "recorder/statistics_during_period", "start_time": d24.isoformat(), "end_time": now.isoformat(),
+                         "statistic_ids": [hum], "period": "5minute", "types": ["mean"]})
+            quoi.append("h")
         if rm is None and c.get("consommation"):
             reqs.append({"type": "recorder/statistics_during_period", "start_time": debm.isoformat(), "end_time": min(finm, now).isoformat(),
                          "statistic_ids": [c["consommation"]], "period": "day", "types": ["change"], "units": {"energy": "kWh"}})
@@ -253,14 +275,20 @@ def radiateur(CFG, pid, mois=None):
                     rm = [round(jours[d], 1) if d in jours else None for d in range(1, (finm - debm).days + 1)]
                     _RAD[cm] = (time.time(), 86400 if passe else 120, rm)
                 else:
-                    rp = []
-                    for x in (r or {}).get(c["puissance"], []) or []:
+                    sid = c["puissance"] if k == "p" else hum
+                    pts = []
+                    for x in (r or {}).get(sid, []) or []:
                         try:
                             t = maison._instant(x["start"])
-                            rp.append([round((t - d24).total_seconds() / 3600, 3), round(float(x["mean"]), 1)])
+                            pts.append([round((t - d24).total_seconds() / 3600, 3), round(float(x["mean"]), 1)])
                         except (KeyError, TypeError, ValueError):
                             continue
-                    _RAD[cp] = (time.time(), 120, rp)
+                    if k == "p":
+                        rp = pts
+                        _RAD[cp] = (time.time(), 120, rp)
+                    else:
+                        rh = pts
+                        _RAD[ch] = (time.time(), 120, rh)
     vals = rm or []
     connus = [x for x in vals if x is not None]
     M = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
@@ -268,6 +296,6 @@ def radiateur(CFG, pid, mois=None):
     return {"piece": pid, "nom": p["nom"], "modele": c.get("modele") or "", "jours": vals, "premier": debm.weekday(),
             "total": maison.fmt(sum(connus), 1) if connus else None,
             "max_jour": (vals.index(max(connus)) + 1) if connus else None, "max": max(connus) if connus else None,
-            "puissance": rp or [], "mois": f"{debm:%Y-%m}", "mois_lib": f"{M[debm.month - 1].capitalize()} {debm.year}",
+            "puissance": rp or [], "humidite": rh or [], "prix_kwh": prix_kwh(), "mois": f"{debm:%Y-%m}", "mois_lib": f"{M[debm.month - 1].capitalize()} {debm.year}",
             "prec": f"{prec:%Y-%m}", "suiv": None if not passe else f"{finm:%Y-%m}",
             "aujourdhui": now.day if not passe else None}

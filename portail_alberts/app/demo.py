@@ -140,7 +140,17 @@ def stats(ids, debut, fin, periode, types):
         rnd = random.Random(eid)
         rows, t = [], debut
         while t < fin:
-            if "mean" in types:
+            nuit = t.hour >= 23 or t.hour < 6 or (t.hour == 22 and t.minute >= 30) or (t.hour == 6 and t.minute < 30)
+            if "mean" in types and "deshumidificateur" in eid:
+                rows.append({"start": t.timestamp() * 1000, "mean": (176 + rnd.random() * 10) if nuit else 0})
+            elif "mean" in types and "humidity" in eid:
+                h = t.hour + t.minute / 60
+                v = 66 - (h - 18) * 0.9 if h >= 18 else (62 - h * 0.6 if h < 7 else 57.8 + (h - 7) * 0.45)
+                rows.append({"start": t.timestamp() * 1000, "mean": v + rnd.random() * 0.4})
+            elif "deshumidificateur" in eid:
+                k = {"hour": 0.18 if nuit else 0, "day": 0 if t.day % 9 == 3 else 1.35 + rnd.random() * 0.2}.get(periode, 40)
+                rows.append({"start": t.timestamp() * 1000, "change": k})
+            elif "mean" in types:
                 cyc = (t.hour * 60 + t.minute) / 60
                 on = (int(cyc * 3 + n) % 4 == 0) and not (eid.endswith("meije_demande_instantanee") and t > fin - timedelta(hours=10))
                 rows.append({"start": t.timestamp() * 1000, "mean": 1000 * on + rnd.random() * 5})

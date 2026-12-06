@@ -104,7 +104,9 @@ pieces:
           - {nom: Détente, entite: scene.bar_salon_detente}
           - {nom: Veilleuse, entite: scene.bar_salon_veilleuse}
     infos:
-      - {nom: "Déshumidificateur", icone: goutte, entite: switch.prise_deshumidificateur_switch_3, on: "En marche", off: "Arrêté",
+      - {id: deshumidificateur, nom: "Déshumidificateur", icone: goutte, entite: switch.prise_deshumidificateur_switch_3, on: "En marche", off: "Arrêté",
+         puissance: sensor.prise_deshumidificateur_active_power_3, consommation: sensor.prise_deshumidificateur_summation_delivered_3,
+         seuil: 64, plage: "22 h 30 → 6 h 30",
          aide: "Se lance seul à 22 h 30 si l’humidité dépasse 64 %, s’arrête à 6 h 30."}
 
   - id: meije
