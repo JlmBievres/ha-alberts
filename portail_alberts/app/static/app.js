@@ -80,6 +80,18 @@ async function charger(cle, url, duree) {
   try { const d = await api(url); d._t = Date.now(); S[cle] = d; return d; } catch (e) { return v; }
 }
 
+/* Chargement en arrière-plan : renvoie tout de suite la valeur connue (ou rien),
+   lance la lecture si besoin et réaffiche la vue à l'arrivée des données. */
+function enFond(cle, url, duree) {
+  const v = S[cle];
+  if ((v && Date.now() - v._t < duree) || S['_' + cle]) return v;
+  S['_' + cle] = true;
+  api(url).then(d => { d._t = Date.now(); S[cle] = d; }, () => { if (!S[cle]) S[cle] = { _t: Date.now(), _ko: true }; })
+    .finally(() => { delete S['_' + cle]; if (route().r === 'radiateur') rendre(false); });
+  return v;
+}
+const urlRad = (id, mois) => `/api/radiateur?piece=${encodeURIComponent(id)}${mois ? '&mois=' + mois : ''}`;
+
 async function chargerGuide() {
   try {
     S.guide = await api('/api/guide');
@@ -356,6 +368,7 @@ function modesRadiateur(p) {
 function blocConso(p) {
   const k = p.chauffage_conso;
   if (!k) return '';
+  if (route().r === 'piece') enFond(`rad_${p.id}_`, urlRad(p.id), 120000);   // prêt avant le toucher sur « Détail »
   return `<a class="conso-radiateur lien-detail" href="#/radiateur/${encodeURIComponent(p.id)}" aria-label="Détail du radiateur : puissance et consommation"><div>${ic('eclair', 20, '#8A6A00', 2.2)}<span><small>En ce moment</small><b>${k.w === null ? '—' : esc(k.w) + ' W'}</b></span></div>
     <div>${ic('horloge', 20, '#3A6EA5', 2.2)}<span><small>Sur les dernières 24 h</small><b>${k.kwh24 === null ? 'Indisponible' : esc(k.kwh24) + ' kWh'}</b></span></div>
     <span class="detail">Détail ${ic('suite', 18, '#3A6EA5', 2.6)}</span></a>`;
@@ -407,7 +420,7 @@ async function vueRadiateur(id, mois) {
   const p = S.etat.pieces.find(x => x.id === id);
   if (!p || p.chauffage?.type !== 'radiateur') return bandeau('bleu', 'Chauffage', 'Radiateur inconnu', { retour: '#/' });
   const c = p.chauffage, k = p.chauffage_conso || {};
-  const R = await charger(`rad_${id}_${mois || ''}`, `/api/radiateur?piece=${encodeURIComponent(id)}${mois ? '&mois=' + mois : ''}`, 300000);
+  const R0 = enFond(`rad_${id}_${mois || ''}`, urlRad(id, mois), 120000), R = R0 && !R0._ko ? R0 : null;
   const etatTxt = c.etat || '—';
   const h = bandeau('bleu', 'Chauffage', `Radiateur · ${esc(p.nom)}`, { retour: '#/piece/' + encodeURIComponent(id), droite: p.t ? `<span class="droite"><b>${esc(p.t)} °C</b>${p.h ? esc(p.h) + ' d’humidité' : ''}</span>` : '' });
   const modeLib = (c.modes.find(m => m.valeur === c.mode) || {}).libelle || '—';
@@ -419,12 +432,12 @@ async function vueRadiateur(id, mois) {
       ${c.aide ? `<p class="explic">${esc(c.aide)}</p>` : ''}
       <div class="rappel-pilote"><b>Mode piloté :</b> sur le radiateur, le petit carré noir doit être sous le pictogramme maison, sinon le portail ne commande rien. Touchez ⓘ pour la marche à suivre.</div></section>`;
   let droite = '';
-  if (!R) droite = '<section class="carte doux">Historique indisponible pour le moment.</section>';
+  if (!R0) droite = `<section class="carte"><h2>Puissance instantanée</h2><p class="doux">${k.w != null ? '<b style="font-size:28px;color:var(--texte)">' + esc(k.w) + ' W</b> maintenant<br>' : ''}Lecture de l’historique…</p></section><section class="carte doux">Lecture de la consommation du mois…</section>`;
+  else if (!R) droite = '<section class="carte doux">Historique indisponible pour le moment. Réessayez dans un instant.</section>';
   else {
     const W = 480, Hh = 110, pts = R.puissance || [], mx = Math.max(100, ...pts.map(x => x[1]));
     let d = '';
-    pts.forEach(([t, v], i) => { const x = (t / 24 * W).toFixed(1), y = (Hh - 6 - v / mx * (Hh - 16)).toFixed(1); d += i ? ` H${x} V${y}` : `M${x} ${y}`; });
-    if (pts.length) d += ` H${W}`;
+    pts.forEach(([t, v], i) => { const x = (t / 24 * W).toFixed(1), y = (Hh - 6 - v / mx * (Hh - 16)).toFixed(1); d += (i ? ' L' : 'M') + x + ' ' + y; });
     const courbe = pts.length ? `<svg viewBox="0 0 ${W} ${Hh}" width="100%" preserveAspectRatio="none" role="img" aria-label="Puissance sur les dernières 24 heures, jusqu’à ${Math.round(mx)} W" style="display:block;height:110px"><line x1="0" y1="${Hh - 6}" x2="${W}" y2="${Hh - 6}" stroke="#DCE3E8"/><path d="${d}" fill="none" stroke="#C8691C" stroke-width="2"/></svg>
       <div class="ligne doux petit" style="justify-content:space-between"><span>il y a 24 h</span><span>max ${Math.round(mx)} W</span><span>maintenant</span></div>` : '<p class="doux">Pas d’historique de puissance.</p>';
     const vmax = Math.max(0.1, ...R.jours.filter(v => v != null));

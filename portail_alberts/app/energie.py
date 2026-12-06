@@ -191,21 +191,21 @@ def resume_accueil(CFG):
 
 
 # ------------------------------------------------------------- détail d'un radiateur
-_RAD = {}            # clé -> (horodatage, résultat)
+# Lecture légère, indépendante du verrou de l'écran Énergie :
+#  - puissance sur 24 h : statistiques 5 minutes (moyennes), 288 points au plus ;
+#  - consommation par jour du mois : statistiques jour (variation).
+# Cache : 2 min pour la puissance et le mois en cours, 1 jour pour un mois passé.
+_RAD = {}                         # clé -> (horodatage, durée, résultat)
+_RAD_VERROU = threading.Lock()    # une seule lecture radiateur à la fois
 
 
-def _histo_demo(eid, deb, fin):
-    import math
-    pts, t, i = [], deb, 0
-    while t < fin:
-        w = 1100 if (i // 6) % 3 == 0 and t < fin - timedelta(hours=15) else (2 if t >= fin - timedelta(hours=15) else 0)
-        pts.append({"lu": t.timestamp(), "s": str(w)})
-        t += timedelta(minutes=20); i += 1
-    return {eid: pts}
+def _cache(cle):
+    v = _RAD.get(cle)
+    return v[2] if v and time.time() - v[0] < v[1] else None
 
 
 def radiateur(CFG, pid, mois=None):
-    """Détail d'un radiateur piloté : puissance sur 24 h (historique) et consommation par jour du mois."""
+    """Détail d'un radiateur piloté : puissance sur 24 h et consommation par jour du mois."""
     p = next((x for x in CFG["pieces"] if x["id"] == pid and x.get("convecteur")), None)
     if not p:
         return None
@@ -220,47 +220,50 @@ def radiateur(CFG, pid, mois=None):
     if debm > j0:
         debm = j0.replace(day=1)
     finm = (debm + timedelta(days=32)).replace(day=1)
-    cle = f"{pid}/{debm:%Y-%m}"
-    v = _RAD.get(cle)
-    if not (v and time.time() - v[0] < 300):
-        d24 = now - timedelta(hours=24)
-        reqs = [{"type": "recorder/statistics_during_period", "start_time": debm.isoformat(), "end_time": min(finm, now).isoformat(),
-                 "statistic_ids": [c["consommation"]], "period": "day", "types": ["change"], "units": {"energy": "kWh"}}] if c.get("consommation") else []
-        if maison.DEMO:
-            import demo
-            r_m = demo.stats([c["consommation"]], debm, min(finm, now), "day", ["change"]) if reqs else {}
-            r_h = _histo_demo(c.get("puissance"), d24, now) if c.get("puissance") else {}
-        else:
-            if c.get("puissance"):
-                reqs.append({"type": "history/history_during_period", "start_time": d24.isoformat(), "end_time": now.isoformat(),
-                             "entity_ids": [c["puissance"]], "minimal_response": True, "no_attributes": True,
-                             "significant_changes_only": False})
-            with _VERROU:
-                res = ha.ws_requetes(reqs, timeout=90) if reqs else []
-            r_m = res[0] if c.get("consommation") and res else {}
-            r_h = res[-1] if c.get("puissance") and res else {}
-            for r in (r_m, r_h):
+    passe = finm <= j0
+    d24 = now - timedelta(hours=24)
+    cm, cp = f"m/{pid}/{debm:%Y-%m}", f"p/{pid}"
+    with _RAD_VERROU:
+        rm, rp = _cache(cm), _cache(cp)
+        reqs, quoi = [], []
+        if rm is None and c.get("consommation"):
+            reqs.append({"type": "recorder/statistics_during_period", "start_time": debm.isoformat(), "end_time": min(finm, now).isoformat(),
+                         "statistic_ids": [c["consommation"]], "period": "day", "types": ["change"], "units": {"energy": "kWh"}})
+            quoi.append("m")
+        if rp is None and c.get("puissance"):
+            reqs.append({"type": "recorder/statistics_during_period", "start_time": d24.isoformat(), "end_time": now.isoformat(),
+                         "statistic_ids": [c["puissance"]], "period": "5minute", "types": ["mean"]})
+            quoi.append("p")
+        if reqs:
+            if maison.DEMO:
+                import demo
+                res = [demo.stats([q["statistic_ids"][0]], debm if k == "m" else d24, min(finm, now) if k == "m" else now,
+                                  q["period"], q["types"]) for q, k in zip(reqs, quoi)]
+            else:
+                res = ha.ws_requetes(reqs, timeout=30)
+            for r, k in zip(res, quoi):
                 if isinstance(r, dict) and r.get("erreur"):
                     raise RuntimeError(r["erreur"])
-        jours = _par_cle((r_m or {}).get(c.get("consommation")), lambda t: t.day)
-        nb = (finm - debm).days
-        vals = [round(jours[d], 1) if d in jours else None for d in range(1, nb + 1)]
-        pts = []
-        for x in (r_h or {}).get(c.get("puissance"), []) or []:
-            try:
-                t = maison._instant(x.get("lu") or x.get("lc") or x.get("last_updated") or x.get("last_changed"))
-                pts.append([round((t - d24).total_seconds() / 3600, 3), float(x.get("s", x.get("state")))])
-            except (TypeError, ValueError):
-                continue
-        connus = [x for x in vals if x is not None]
-        v = (time.time(), {"jours": vals, "premier": debm.weekday(), "total": maison.fmt(sum(connus), 1) if connus else None,
-                           "max_jour": (vals.index(max(connus)) + 1) if connus else None, "max": max(connus) if connus else None,
-                           "puissance": pts})
-        _RAD[cle] = v
-    d = dict(v[1])
+                if k == "m":
+                    jours = _par_cle((r or {}).get(c["consommation"]), lambda t: t.day)
+                    rm = [round(jours[d], 1) if d in jours else None for d in range(1, (finm - debm).days + 1)]
+                    _RAD[cm] = (time.time(), 86400 if passe else 120, rm)
+                else:
+                    rp = []
+                    for x in (r or {}).get(c["puissance"], []) or []:
+                        try:
+                            t = maison._instant(x["start"])
+                            rp.append([round((t - d24).total_seconds() / 3600, 3), round(float(x["mean"]), 1)])
+                        except (KeyError, TypeError, ValueError):
+                            continue
+                    _RAD[cp] = (time.time(), 120, rp)
+    vals = rm or []
+    connus = [x for x in vals if x is not None]
     M = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
     prec = (debm - timedelta(days=1)).replace(day=1)
-    d.update(piece=pid, nom=p["nom"], modele=c.get("modele") or "", mois=f"{debm:%Y-%m}", mois_lib=f"{M[debm.month - 1].capitalize()} {debm.year}",
-             prec=f"{prec:%Y-%m}", suiv=f"{finm:%Y-%m}" if finm <= j0 else None, aujourdhui=now.day if debm.month == now.month else None,
-             prix=prix_kwh(), total_e=None)
-    return d
+    return {"piece": pid, "nom": p["nom"], "modele": c.get("modele") or "", "jours": vals, "premier": debm.weekday(),
+            "total": maison.fmt(sum(connus), 1) if connus else None,
+            "max_jour": (vals.index(max(connus)) + 1) if connus else None, "max": max(connus) if connus else None,
+            "puissance": rp or [], "mois": f"{debm:%Y-%m}", "mois_lib": f"{M[debm.month - 1].capitalize()} {debm.year}",
+            "prec": f"{prec:%Y-%m}", "suiv": None if not passe else f"{finm:%Y-%m}",
+            "aujourdhui": now.day if not passe else None}
