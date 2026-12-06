@@ -45,6 +45,7 @@ const P = {
   feuille: 'M5 19c0-9 6-14 15-14 0 9-5 15-14 15M5 19l8-8',
   flocon: 'M12 2v20M4 6l16 12M20 6L4 18M9 3l3 3 3-3M9 21l3-3 3 3',
   eclair: 'M13 3 5 14h6l-1 7 8-11h-6z',
+  valide: 'M5 12.5l4.5 4.5L19 7.5',
   info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8h.01',
 };
 const ic = (n, t = 22, c = 'currentColor', w = 2) =>
@@ -194,13 +195,13 @@ function inter(on, label, a, taille = '') {
 
 // ------------------------------------------------------------------ accueil
 function bandeVeille() {
-  return `<div class="veille-info">${ic('info', 20, '#3E4C56')}<span><b>Maison en veille.</b> Prises coupées : les lampes Hue et les bandeaux sont indisponibles. Radiateurs à l’arrêt, hors-gel automatique sous 5 °C.</span></div>`;
+  return `<div class="veille-info" role="status">${ic('info', 28, '#8A5A00', 2.4)}<span><b>Maison en veille</b>Prises coupées : les lampes Hue et les bandeaux sont indisponibles. Radiateurs à l’arrêt, hors-gel automatique sous 5 °C.</span></div>`;
 }
 function chauffageMaison() {
   const M = S.etat.maison_chauffage;
   if (!M) return '';
-  return `<section class="chauffage-maison"><div class="titre"><b>Chauffage de toute la maison</b><span>Les 5 radiateurs. Pratique quand on sort</span></div>${aide('radiateurs-portail')}
-    <div class="segment">${M.options.map(o => `<button class="${o === M.mode ? 'on' : ''}" aria-pressed="${o === M.mode}" data-a='${attrJ({ type: 'maison_mode', valeur: o })}'>${esc(o === 'Eco' ? 'Éco' : o.replace(/ -(\d)/, ' −$1'))}</button>`).join('')}</div></section>`;
+  return `<section class="chauffage-maison"><div class="titre"><b>Chauffage de toute la maison</b><span>Les 5 radiateurs. Touchez un mode pour l’appliquer</span></div>${aide('radiateurs-portail')}
+    <div class="segment">${M.options.map(o => `<button class="${o === M.mode ? 'on' : ''}" aria-pressed="${o === M.mode}" data-a='${attrJ({ type: 'maison_mode', valeur: o })}'>${o === M.mode ? ic('valide', 16, '#FFFFFF', 3) : ''}${esc(o === 'Eco' ? 'Éco' : o.replace(/ -(\d)/, ' −$1'))}</button>`).join('')}</div></section>`;
 }
 function accueil() {
   const E = S.etat, x = E.exterieur;
@@ -228,7 +229,7 @@ function etatMaison() {
   });
   if (E.eau_chaude) {
     const e = E.eau_chaude, c = EAU_COUL[e.etat] || EAU_COUL.coupe;
-    t.push(tuile(lienGuide(e.guide, 'eau') || '#/energie', 'goutte', '#1E7FAE', 'Eau chaude', e.texte, 'Réglage : voir le guide', false).replace(`color:#1E7FAE">${esc(e.texte)}`, `color:${c[1]}">${esc(e.texte)}`));
+    t.push(tuile(lienGuide(e.guide, 'eau') || '#/energie', 'goutte', '#1E7FAE', e.etat === 'coupe' ? 'Ballon d’eau chaude' : 'Eau chaude', e.texte, 'Réglage : voir le guide', false).replace(`color:#1E7FAE">${esc(e.texte)}`, `color:${c[1]}">${esc(e.texte)}`));
   }
   const H = E.energie_hier;
   t.push(tuile('#/energie', 'eclair', '#A3376F', H ? 'Énergie ' + (H.date || 'hier') : 'Énergie', H && H.tot ? H.tot + ' kWh' : H && H.ch ? H.ch + ' kWh' : '—',

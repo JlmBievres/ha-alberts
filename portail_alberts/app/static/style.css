@@ -421,3 +421,12 @@ h2.avec-aide .aide-guide{margin:-8px 0}
 .ctrl-energie .pas .bouton[aria-disabled="true"]{opacity:.35;pointer-events:none}
 .ctrl-energie .pas b{min-width:72px;text-align:center;color:var(--encre);font-size:16px}
 .kpis .kpi em{font-style:normal;font-weight:800;color:#6A2950;font-size:15px}
+
+/* 0.8.1 : chauffage de toute la maison en vrais boutons, bandeau de veille visible */
+.chauffage-maison .segment{gap:6px;background:transparent;padding:0}
+.chauffage-maison .segment button{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#fff;border:1.5px solid #B9C7D2;border-radius:10px;min-height:46px;font-size:15px;font-weight:700;color:#22303A;cursor:pointer;box-shadow:0 1px 2px rgba(34,48,58,.12),inset 0 -3px 0 #E6ECF1;transition:background .12s,border-color .12s}
+.chauffage-maison .segment button:hover{border-color:#3A6EA5;background:#F2F7FC}
+.chauffage-maison .segment button:active{transform:translateY(1px);box-shadow:inset 0 1px 2px rgba(34,48,58,.2)}
+.chauffage-maison .segment button.on{background:var(--radiateur);border-color:var(--radiateur);color:#fff;font-weight:800;box-shadow:0 2px 6px rgba(58,110,165,.35)}
+.veille-info{background:#FFF1CC;border:1.5px solid #E7B640;border-left:8px solid #C98A00;border-radius:12px;padding:14px 18px;align-items:center;gap:14px;font-size:16px;color:#4A3A00}
+.veille-info b{display:block;font-size:20px;font-weight:900;color:#3D2E00;margin-bottom:2px}

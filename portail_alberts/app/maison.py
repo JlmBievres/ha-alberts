@@ -295,7 +295,7 @@ def eau_chaude(CFG):
         return None
     cmd, alim = etat(EC.get("commande")), etat(EC.get("alimentation")) if EC.get("alimentation") else "on"
     if alim == "off" or cmd in INDISPO:
-        e, txt, aide = "coupe", "Boîtier coupé", "Maison en veille : le boîtier qui commande le ballon est éteint."
+        e, txt, aide = "coupe", "Eau chaude coupée", "Maison en veille : le ballon ne chauffe pas. Le propriétaire le remet en route avant votre arrivée."
     elif cmd == "on":
         e, txt, aide = "nuit", "Mode nuit", "Le ballon chauffe la nuit, aux heures creuses."
     else:

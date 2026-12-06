@@ -7,7 +7,7 @@ Source, par ordre de priorité :
   3. guide_exemple.yaml       exemple livré avec l'application (sans contenu privé)
 
 Les informations sensibles ne sont jamais dans le dépôt : le guide contient des repères
-comme {telephone_proprietaire}, remplacés par les valeurs de /config/secrets.yaml,
+comme {telephone_proprietaire}, remplacés par les valeurs de secrets.yaml (dépôt privé, puis /config),
 fichier qui reste sur le Pi.
 """
 import json, os, re, shutil, subprocess, threading, time
@@ -29,13 +29,20 @@ def options():
         return {}
 
 
+SECRETS = (CLONE / "secrets.yaml", CONFIG / "secrets.yaml")   # dépôt privé, puis fichier local (prioritaire)
+
+
 def _secrets():
-    p = CONFIG / "secrets.yaml"
-    try:
-        return yaml.safe_load(p.read_text(encoding="utf-8")) or {} if p.exists() else {}
-    except Exception as exc:
-        print(f"secrets.yaml illisible : {exc}", flush=True)
-        return {}
+    S, sources = {}, []
+    for p in SECRETS:
+        try:
+            if p.exists():
+                S.update(yaml.safe_load(p.read_text(encoding="utf-8")) or {})
+                sources.append("dépôt privé" if p.is_relative_to(CLONE) else "fichier local")
+        except Exception as exc:
+            print(f"{p.name} illisible ({p.parent}) : {exc}", flush=True)
+    ETAT["secrets"] = " + ".join(sources) or "aucun"
+    return S
 
 
 def _remplacer(x, S):
@@ -63,8 +70,7 @@ def charger():
     p, src = _fichier()
     if not p:
         return {"themes": [], "depannages": []}
-    sec = CONFIG / "secrets.yaml"
-    cle = (str(p), p.stat().st_mtime, sec.stat().st_mtime if sec.exists() else 0)
+    cle = (str(p), p.stat().st_mtime) + tuple(s.stat().st_mtime if s.exists() else 0 for s in SECRETS)
     if _MEMO["mtime"] != cle:
         g = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
         _MEMO.update(mtime=cle, guide=_remplacer(g, _secrets()))

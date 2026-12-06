@@ -19,7 +19,7 @@ import ha
 import maison
 import energie
 
-VERSION = "0.8.0"
+VERSION = "0.8.2"
 ICI = Path(__file__).parent
 STATIC = ICI / "static"
 maison.DEMO = os.environ.get("DEMO") == "1"
