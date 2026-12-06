@@ -117,6 +117,7 @@ pieces:
       puissance: sensor.convecteur_chambre_meije_demande_instantanee
       consommation: sensor.convecteur_chambre_meije_consommation   # kWh cumulés (cumul 24 h)
       interrupteur: switch.convecteur_chambre_meije
+      modele: "Thermor Mozart Digital"
     lampes: []
     conseils:
       - "Le sélecteur du radiateur doit rester sur la position pilotée."
@@ -131,6 +132,7 @@ pieces:
       puissance: sensor.convecteur_ecrins_demande_instantanee
       consommation: sensor.convecteur_ecrins_consommation   # kWh cumulés (cumul 24 h)
       interrupteur: switch.convecteur_ecrins
+      modele: "Thermor Mozart Digital"
     lampes:
       - {id: plafonnier, nom: "Plafonnier Hue", entite: light.chambre_a_coucher, alimentation: *hue}
       - {id: chevet, nom: "Chevet", entite: light.hue_filament_bulb_1, alimentation: *hue}
@@ -176,6 +178,7 @@ pieces:
       puissance: sensor.convecteur_entree_bas_demande_instantanee
       consommation: sensor.convecteur_entree_bas_consommation   # kWh cumulés (cumul 24 h)
       interrupteur: switch.convecteur_entree_bas
+      modele: "Thermor Mozart Digital"
     lampes: []
     porte: {nom: "Porte d’entrée basse", entite: [binary_sensor.ouverture_bas_ouverture, binary_sensor.ouverture_bas_ouverture_2]}
     infos:
@@ -191,6 +194,7 @@ pieces:
       puissance: sensor.convecteur_atelier_demande_instantanee
       consommation: sensor.convecteur_atelier_consommation   # kWh cumulés (cumul 24 h)
       interrupteur: switch.convecteur_atelier
+      modele: "Thermor Mozart Digital"
     lampes: []
 
   - id: sdb
@@ -204,6 +208,7 @@ pieces:
       puissance: sensor.convecteur_sdb_cave_demande_instantanee
       consommation: sensor.convecteur_sdb_cave_consommation   # kWh cumulés (cumul 24 h)
       interrupteur: switch.convecteur_sdb_cave
+      modele: "Thermor Corsaire (sèche-serviettes)"
     lampes:
       - {id: ampoule1, nom: "Ampoule 1", entite: light.ampoule_1_sdb_light}
       - {id: ampoule2, nom: "Ampoule 2", entite: light.ampoule_2_sdb_light}

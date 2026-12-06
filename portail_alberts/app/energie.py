@@ -188,3 +188,79 @@ def resume_accueil(CFG):
         d = r["jours"][-1] if r["jours"] else None
         return d and {"date": d["lab"], "tot": None, "ch": maison.fmt(d["ch"], 1)}
     return {"date": j["lab"], "tot": maison.fmt(j["tot"], 1), "ch": maison.fmt(j["ch"], 1), "tot_e": euros(j["tot"])}
+
+
+# ------------------------------------------------------------- détail d'un radiateur
+_RAD = {}            # clé -> (horodatage, résultat)
+
+
+def _histo_demo(eid, deb, fin):
+    import math
+    pts, t, i = [], deb, 0
+    while t < fin:
+        w = 1100 if (i // 6) % 3 == 0 and t < fin - timedelta(hours=15) else (2 if t >= fin - timedelta(hours=15) else 0)
+        pts.append({"lu": t.timestamp(), "s": str(w)})
+        t += timedelta(minutes=20); i += 1
+    return {eid: pts}
+
+
+def radiateur(CFG, pid, mois=None):
+    """Détail d'un radiateur piloté : puissance sur 24 h (historique) et consommation par jour du mois."""
+    p = next((x for x in CFG["pieces"] if x["id"] == pid and x.get("convecteur")), None)
+    if not p:
+        return None
+    c = p["convecteur"]
+    now = maison.maintenant()
+    j0 = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    try:
+        a, m = (int(x) for x in (mois or "").split("-"))
+        debm = j0.replace(year=a, month=m, day=1)
+    except ValueError:
+        debm = j0.replace(day=1)
+    if debm > j0:
+        debm = j0.replace(day=1)
+    finm = (debm + timedelta(days=32)).replace(day=1)
+    cle = f"{pid}/{debm:%Y-%m}"
+    v = _RAD.get(cle)
+    if not (v and time.time() - v[0] < 300):
+        d24 = now - timedelta(hours=24)
+        reqs = [{"type": "recorder/statistics_during_period", "start_time": debm.isoformat(), "end_time": min(finm, now).isoformat(),
+                 "statistic_ids": [c["consommation"]], "period": "day", "types": ["change"], "units": {"energy": "kWh"}}] if c.get("consommation") else []
+        if maison.DEMO:
+            import demo
+            r_m = demo.stats([c["consommation"]], debm, min(finm, now), "day", ["change"]) if reqs else {}
+            r_h = _histo_demo(c.get("puissance"), d24, now) if c.get("puissance") else {}
+        else:
+            if c.get("puissance"):
+                reqs.append({"type": "history/history_during_period", "start_time": d24.isoformat(), "end_time": now.isoformat(),
+                             "entity_ids": [c["puissance"]], "minimal_response": True, "no_attributes": True,
+                             "significant_changes_only": False})
+            with _VERROU:
+                res = ha.ws_requetes(reqs, timeout=90) if reqs else []
+            r_m = res[0] if c.get("consommation") and res else {}
+            r_h = res[-1] if c.get("puissance") and res else {}
+            for r in (r_m, r_h):
+                if isinstance(r, dict) and r.get("erreur"):
+                    raise RuntimeError(r["erreur"])
+        jours = _par_cle((r_m or {}).get(c.get("consommation")), lambda t: t.day)
+        nb = (finm - debm).days
+        vals = [round(jours[d], 1) if d in jours else None for d in range(1, nb + 1)]
+        pts = []
+        for x in (r_h or {}).get(c.get("puissance"), []) or []:
+            try:
+                t = maison._instant(x.get("lu") or x.get("lc") or x.get("last_updated") or x.get("last_changed"))
+                pts.append([round((t - d24).total_seconds() / 3600, 3), float(x.get("s", x.get("state")))])
+            except (TypeError, ValueError):
+                continue
+        connus = [x for x in vals if x is not None]
+        v = (time.time(), {"jours": vals, "premier": debm.weekday(), "total": maison.fmt(sum(connus), 1) if connus else None,
+                           "max_jour": (vals.index(max(connus)) + 1) if connus else None, "max": max(connus) if connus else None,
+                           "puissance": pts})
+        _RAD[cle] = v
+    d = dict(v[1])
+    M = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
+    prec = (debm - timedelta(days=1)).replace(day=1)
+    d.update(piece=pid, nom=p["nom"], modele=c.get("modele") or "", mois=f"{debm:%Y-%m}", mois_lib=f"{M[debm.month - 1].capitalize()} {debm.year}",
+             prec=f"{prec:%Y-%m}", suiv=f"{finm:%Y-%m}" if finm <= j0 else None, aujourdhui=now.day if debm.month == now.month else None,
+             prix=prix_kwh(), total_e=None)
+    return d

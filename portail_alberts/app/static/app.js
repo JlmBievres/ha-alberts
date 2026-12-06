@@ -46,6 +46,7 @@ const P = {
   flocon: 'M12 2v20M4 6l16 12M20 6L4 18M9 3l3 3 3-3M9 21l3-3 3 3',
   eclair: 'M13 3 5 14h6l-1 7 8-11h-6z',
   valide: 'M5 12.5l4.5 4.5L19 7.5',
+  suite: 'M9 6l6 6-6 6',
   info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8h.01',
 };
 const ic = (n, t = 22, c = 'currentColor', w = 2) =>
@@ -145,14 +146,14 @@ const route = () => { const [r = '', a = '', b = ''] = location.hash.replace(/^#
 window.addEventListener('hashchange', () => { S.pile++; rendre(true); });
 const MENU = [['', 'maison', 'Maison', 'bleu'], ['lumieres', 'lumieres', 'Lumières', 'bleu'], ['energie', 'eclair', 'Énergie', 'violet'], ['meteo', 'meteo', 'Météo', 'violet'],
   ['guide', 'guide', 'Guide', 'jaune'], ['prises', 'prise', 'Prises', 'ardoise']];
-const ACTIF = { '': '', piece: '', lumieres: 'lumieres', energie: 'energie', meteo: 'meteo', guide: 'guide', depannage: 'guide', prises: 'prises' };
+const ACTIF = { '': '', piece: '', radiateur: '', lumieres: 'lumieres', energie: 'energie', meteo: 'meteo', guide: 'guide', depannage: 'guide', prises: 'prises' };
 function menu(r) {
   const actif = ACTIF[r] ?? '';
   $('#menu').innerHTML = `<a class="marque" href="#/">${LOGO}<span><b>Les Alberts</b><small>MONTGENÈVRE</small></span></a>` +
     MENU.map(([h, i, l, c]) => `<a class="it s-${c}${h === actif ? ' on' : ''}" href="#/${h}"${h === actif ? ' aria-current="page"' : ''}>${ic(i, 24)}${l}</a>`).join('');
   $('#onglets').innerHTML = MENU.map(([h, i, l, c]) => `<a class="s-${c}${h === actif ? ' on' : ''}" href="#/${h}">${ic(i)}${l}</a>`).join('');
 }
-const VUES = { '': accueil, piece: vuePiece, lumieres: vueLumieres, energie: vueEnergie, meteo: vueMeteo, guide: vueGuide, depannage: vueDepannage, prises: vuePrises };
+const VUES = { '': accueil, piece: vuePiece, radiateur: vueRadiateur, lumieres: vueLumieres, energie: vueEnergie, meteo: vueMeteo, guide: vueGuide, depannage: vueDepannage, prises: vuePrises };
 const STATIQUES = new Set(['energie', 'guide', 'depannage', 'meteo']);
 
 async function rendre(nouvelle = true) {
@@ -345,14 +346,19 @@ function carteRadiateur(p) {
   if (!c.dispo) return `<section class="carte radiateur"><h2 class="avec-aide">Chauffage${aide(p.guide.chauffage)}</h2><p class="etat-ko">Le radiateur ne répond pas. Vérifiez qu’il est sous tension.</p></section>`;
   return `<section class="carte radiateur"><div class="ligne" style="flex-wrap:wrap"><h2 style="flex:1;margin:0">Chauffage</h2>${pastille(c.etat, DIAG[c.diag] || DIAG.arret).replace('class="pastille"', 'class="pastille grande"')}${aide(p.guide.chauffage)}</div>
     ${c.panne ? `<div class="important" style="margin-top:10px"><b>La pièce reste froide.</b> Vérifiez que le radiateur est en mode piloté (pictogramme maison) et que sa consigne est assez haute. Touchez ⓘ pour la marche à suivre.</div>` : ''}
-    <div class="modes6">${c.modes.map(m => `<button class="${m.valeur === c.mode ? 'on' : ''}" aria-pressed="${m.valeur === c.mode}" data-a='${attrJ({ type: 'mode', piece: p.id, valeur: m.valeur })}'><b>${esc(m.libelle)}</b><span>${esc(m.sous)}</span></button>`).join('')}</div>
+    ${modesRadiateur(p)}
     ${c.aide ? `<p class="explic">${esc(c.aide)}</p>` : ''}${blocConso(p)}</section>`;
+}
+function modesRadiateur(p) {
+  const c = p.chauffage;
+  return `<div class="modes6">${c.modes.map(m => `<button class="${m.valeur === c.mode ? 'on' : ''}" aria-pressed="${m.valeur === c.mode}" data-a='${attrJ({ type: 'mode', piece: p.id, valeur: m.valeur })}'><b>${m.valeur === c.mode ? ic('valide', 14, '#FFFFFF', 3) : ''}${esc(m.libelle)}</b><span>${esc(m.sous)}</span></button>`).join('')}</div>`;
 }
 function blocConso(p) {
   const k = p.chauffage_conso;
   if (!k) return '';
-  return `<div class="conso-radiateur"><div>${ic('eclair', 20, '#8A6A00', 2.2)}<span><small>En ce moment</small><b>${k.w === null ? '—' : esc(k.w) + ' W'}</b></span></div>
-    <div>${ic('horloge', 20, '#3A6EA5', 2.2)}<span><small>Sur les dernières 24 h</small><b>${k.kwh24 === null ? 'Indisponible' : esc(k.kwh24) + ' kWh'}</b></span></div></div>`;
+  return `<a class="conso-radiateur lien-detail" href="#/radiateur/${encodeURIComponent(p.id)}" aria-label="Détail du radiateur : puissance et consommation"><div>${ic('eclair', 20, '#8A6A00', 2.2)}<span><small>En ce moment</small><b>${k.w === null ? '—' : esc(k.w) + ' W'}</b></span></div>
+    <div>${ic('horloge', 20, '#3A6EA5', 2.2)}<span><small>Sur les dernières 24 h</small><b>${k.kwh24 === null ? 'Indisponible' : esc(k.kwh24) + ' kWh'}</b></span></div>
+    <span class="detail">Détail ${ic('suite', 18, '#3A6EA5', 2.6)}</span></a>`;
 }
 function cartePorte(p) {
   const o = p.porte.etat === 'ouverte', k = p.porte.etat === 'inconnu';
@@ -394,6 +400,46 @@ async function vuePrises() {
     `<div class="grille g2" style="align-items:start">${P.groupes.map(g => `<section class="carte"><h2 style="margin-bottom:2px">${esc(g.groupe)}</h2>${g.prises.map(x =>
       `<div class="prise"><span class="point ${x.etat}"></span><span style="flex:1;font-weight:700">${esc(x.nom)}</span><span class="pil-${x.etat}">${esc(x.texte)}</span></div>`).join('')}</section>`).join('')}</div>
     <p class="doux petit">Lecture seule : les prises se commandent depuis Home Assistant. Mis à jour à ${heure(Date.now())}.</p>`;
+}
+
+// ------------------------------------------------------------------ détail d'un radiateur
+async function vueRadiateur(id, mois) {
+  const p = S.etat.pieces.find(x => x.id === id);
+  if (!p || p.chauffage?.type !== 'radiateur') return bandeau('bleu', 'Chauffage', 'Radiateur inconnu', { retour: '#/' });
+  const c = p.chauffage, k = p.chauffage_conso || {};
+  const R = await charger(`rad_${id}_${mois || ''}`, `/api/radiateur?piece=${encodeURIComponent(id)}${mois ? '&mois=' + mois : ''}`, 300000);
+  const etatTxt = c.etat || '—';
+  const h = bandeau('bleu', 'Chauffage', `Radiateur · ${esc(p.nom)}`, { retour: '#/piece/' + encodeURIComponent(id), droite: p.t ? `<span class="droite"><b>${esc(p.t)} °C</b>${p.h ? esc(p.h) + ' d’humidité' : ''}</span>` : '' });
+  const modeLib = (c.modes.find(m => m.valeur === c.mode) || {}).libelle || '—';
+  const cst = [['Température de la pièce', p.t ? p.t + ' °C' : '—'], ['Humidité', p.h || '—'], ['Mode', modeLib], ['État', etatTxt],
+    ['Puissance en ce moment', k.w != null ? k.w + ' W' : '—'], ['Consommation sur 24 h', k.kwh24 != null ? k.kwh24 + ' kWh' : '—'], ['Modèle', R?.modele || '—']];
+  const gauche = `<section class="carte"><h2>Constantes</h2>${cst.map(([l, v]) => `<div class="ligne-cst"><span class="doux">${l}</span><b>${esc(v)}</b></div>`).join('')}
+      ${c.panne ? `<div class="important" style="margin-top:10px"><b>La pièce reste froide.</b> Vérifiez que le radiateur est en mode piloté (pictogramme maison) et que sa consigne est assez haute.</div>` : ''}</section>
+    <section class="carte radiateur"><div class="ligne"><h2 style="flex:1;margin:0">Mode de fonctionnement</h2>${aide(p.guide.chauffage)}</div>${modesRadiateur(p)}
+      ${c.aide ? `<p class="explic">${esc(c.aide)}</p>` : ''}
+      <div class="rappel-pilote"><b>Mode piloté :</b> sur le radiateur, le petit carré noir doit être sous le pictogramme maison, sinon le portail ne commande rien. Touchez ⓘ pour la marche à suivre.</div></section>`;
+  let droite = '';
+  if (!R) droite = '<section class="carte doux">Historique indisponible pour le moment.</section>';
+  else {
+    const W = 480, Hh = 110, pts = R.puissance || [], mx = Math.max(100, ...pts.map(x => x[1]));
+    let d = '';
+    pts.forEach(([t, v], i) => { const x = (t / 24 * W).toFixed(1), y = (Hh - 6 - v / mx * (Hh - 16)).toFixed(1); d += i ? ` H${x} V${y}` : `M${x} ${y}`; });
+    if (pts.length) d += ` H${W}`;
+    const courbe = pts.length ? `<svg viewBox="0 0 ${W} ${Hh}" width="100%" preserveAspectRatio="none" role="img" aria-label="Puissance sur les dernières 24 heures, jusqu’à ${Math.round(mx)} W" style="display:block;height:110px"><line x1="0" y1="${Hh - 6}" x2="${W}" y2="${Hh - 6}" stroke="#DCE3E8"/><path d="${d}" fill="none" stroke="#C8691C" stroke-width="2"/></svg>
+      <div class="ligne doux petit" style="justify-content:space-between"><span>il y a 24 h</span><span>max ${Math.round(mx)} W</span><span>maintenant</span></div>` : '<p class="doux">Pas d’historique de puissance.</p>';
+    const vmax = Math.max(0.1, ...R.jours.filter(v => v != null));
+    const cases = Array.from({ length: R.premier }, () => '<span></span>').concat(R.jours.map((v, i) => {
+      const bg = v == null ? 'var(--fond)' : `rgba(200,105,28,${(0.1 + v / vmax * 0.6).toFixed(2)})`;
+      return `<span class="jour-cal${R.aujourdhui === i + 1 ? ' auj' : ''}" style="background:${bg}"><small>${i + 1}</small><b>${v == null ? '' : String(v).replace('.', ',')}</b></span>`;
+    })).join('');
+    droite = `<section class="carte"><div class="ligne"><h2 style="flex:1;margin:0">Puissance instantanée</h2><span><b style="font-size:28px">${k.w != null ? esc(k.w) + ' W' : '—'}</b> <span class="doux">maintenant</span></span></div>${courbe}</section>
+      <section class="carte"><div class="ligne cal-nav"><a class="bouton" href="#/radiateur/${encodeURIComponent(id)}/${R.prec}" aria-label="Mois précédent">‹</a>
+        <div style="flex:1;text-align:center"><b>${esc(R.mois_lib)}</b><br><span class="doux petit">${R.total ? esc(R.total) + ' kWh sur le mois' : 'Pas de mesure ce mois-ci'}</span></div>
+        ${R.suiv ? `<a class="bouton" href="#/radiateur/${encodeURIComponent(id)}/${R.suiv}" aria-label="Mois suivant">›</a>` : '<span class="bouton" aria-hidden="true" style="visibility:hidden">›</span>'}</div>
+        <div class="cal"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span>${cases}</div>
+        ${R.max_jour ? `<p class="petit" style="margin:8px 0 0">Jour le plus élevé : le ${R.max_jour}, ${String(R.max).replace('.', ',')} kWh.</p>` : ''}</section>`;
+  }
+  return h + `<div class="grille g2" style="align-items:start"><div class="col">${gauche}</div><div class="col">${droite}</div></div>`;
 }
 
 // ------------------------------------------------------------------ énergie
