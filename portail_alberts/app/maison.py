@@ -421,7 +421,9 @@ def analyser(CFG):
             "eau_chaude": eau_chaude(CFG),
             "portes": [dict(p["porte"], piece=p["id"]) for p in pieces if p.get("porte")],
             "veille": bool(vs) and etat(vs) != "on",
-            "maison_chauffage": {"options": list((MC.get("options") or {}).keys()), "mode": None if menu in INDISPO else menu} if MC else None,
+            "modes_sous": {k: v.get("sous", "") for k, v in (CFG.get("modes") or {}).items()},
+            "maison_chauffage": {"options": list((MC.get("options") or {}).keys()), "valeurs": list((MC.get("options") or {}).values()),
+                                 "mode": None if menu in INDISPO else menu} if MC else None,
             "exterieur": {"t": fmt(ext) if isinstance(ext, (int, float)) else None, "h": None if hext is None else f"{hext:.0f} %",
                           "gel": None if gel is None else round(gel),
                           "condition": CONDITIONS.get(etat(M.get("entite")), etat(M.get("entite"))), "lieu": M.get("lieu", "")}}

@@ -57,6 +57,10 @@ def radiateurs(CFG):
             if (p.get("convecteur") or {}).get("consommation")]
 
 
+def piece_de(CFG, conso):
+    return next((p["id"] for p in CFG["pieces"] if (p.get("convecteur") or {}).get("consommation") == conso), "")
+
+
 def _par_cle(rows, cle):
     out = {}
     for x in rows or []:
@@ -122,7 +126,7 @@ def calculer(CFG, fin=None, n=7):
             "jour_lib": "Hier" if jf == hier else "Le " + long(jf),
             "total": f1(T), "total_e": euros(T), "chauffage": f1(C), "chauffage_e": euros(C), "pct": pct(C, T),
             "jour": {"tot": f1(jt), "tot_e": euros(jt), "ch": f1(jc), "ch_e": euros(jc), "pct": pct(jc, jt)},
-            "rad": sorted([{"nom": nom, "kwh": round(sum(par_rad[i].values()), 1), "texte": f1(sum(par_rad[i].values()))}
+            "rad": sorted([{"nom": nom, "piece": piece_de(CFG, i), "kwh": round(sum(par_rad[i].values()), 1), "texte": f1(sum(par_rad[i].values()))}
                            for nom, i in rads], key=lambda x: -x["kwh"]),
             "aujourdhui": f1(auj), "aujourdhui_e": euros(auj), "prix": f"{prix_kwh():.3f}".replace(".", ","),
             "calcule": now.strftime("%H:%M")}

@@ -46,6 +46,8 @@ const P = {
   flocon: 'M12 2v20M4 6l16 12M20 6L4 18M9 3l3 3 3-3M9 21l3-3 3 3',
   eclair: 'M13 3 5 14h6l-1 7 8-11h-6z',
   valide: 'M5 12.5l4.5 4.5L19 7.5',
+  thermoMoins: 'M9 14.5V5a2.5 2.5 0 0 1 5 0v9.5a4.5 4.5 0 1 1-5 0zM17.5 8h4.5',
+  marche: 'M12 3v8M7 6.5a7.5 7.5 0 1 0 10 0',
   suite: 'M9 6l6 6-6 6',
   info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8h.01',
 };
@@ -216,7 +218,7 @@ function chauffageMaison() {
   const M = S.etat.maison_chauffage;
   if (!M) return '';
   return `<section class="chauffage-maison"><div class="titre"><b>Chauffage de toute la maison</b><span>Les 5 radiateurs. Touchez un mode pour l’appliquer</span></div>${aide('radiateurs-portail')}
-    <div class="segment">${M.options.map(o => `<button class="${o === M.mode ? 'on' : ''}" aria-pressed="${o === M.mode}" data-a='${attrJ({ type: 'maison_mode', valeur: o })}'>${o === M.mode ? ic('valide', 16, '#FFFFFF', 3) : ''}${esc(o === 'Eco' ? 'Éco' : o.replace(/ -(\d)/, ' −$1'))}</button>`).join('')}</div></section>`;
+    <div class="segment bmodes">${M.options.map((o, k) => boutonMode((M.valeurs || [])[k], o === M.mode, o === 'Eco' ? 'Éco' : o.replace(/ -(\d)/, ' −$1'), (S.etat.modes_sous || {})[(M.valeurs || [])[k]], { type: 'maison_mode', valeur: o })).join('')}</div></section>`;
 }
 function accueil() {
   const E = S.etat, x = E.exterieur;
@@ -233,14 +235,14 @@ const lienDep = id => id && (S.guide?.depannages || []).some(d => d.id === id) ?
 function etatMaison() {
   const E = S.etat, t = [];
   const tuile = (href, icone, coul, titre, etat, detail, alerte) =>
-    `<a class="etat-tuile${alerte ? ' alerte' : ''}" href="${href}">${ic(icone, 24, coul, 2.2)}<span><small>${esc(titre)}</small><b style="color:${coul}">${esc(etat)}</b>${detail ? `<small>${esc(detail)}</small>` : ''}</span></a>`;
+    `<${href ? 'a' : 'div'} class="etat-tuile${alerte ? ' alerte' : ''}${href ? '' : ' fixe'}"${href ? ` href="${href}"` : ''}>${ic(icone, 24, coul, 2.2)}<span><small>${esc(titre)}</small><b style="color:${coul}">${esc(etat)}</b>${detail ? `<small>${esc(detail)}</small>` : ''}</span></${href ? 'a' : 'div'}>`;
   if (E.wifi) {
     const w = E.wifi, c = w.etat === 'on' ? '#2F6B4F' : w.etat === 'off' ? '#B4561A' : '#56656F';
     t.push(tuile(toutesFiches(S.guide).some(f => f.id === 'wifi') ? '#/guide/wifi' : '#/prises', 'wifi', c, 'WiFi', w.texte, w.detail, w.etat === 'off'));
   }
   (E.portes || []).forEach(p => {
     const o = p.etat === 'ouverte', c = o ? '#B4561A' : p.etat === 'inconnu' ? '#56656F' : '#2F6B4F';
-    t.push(tuile('#/piece/' + encodeURIComponent(p.piece), 'porte', c, p.nom, o ? 'Ouverte' : p.etat === 'inconnu' ? 'État inconnu' : 'Fermée', '', o));
+    t.push(tuile('', 'porte', c, p.nom, o ? 'Ouverte' : p.etat === 'inconnu' ? 'État inconnu' : 'Fermée', '', o));
   });
   if (E.eau_chaude) {
     const e = E.eau_chaude, c = EAU_COUL[e.etat] || EAU_COUL.coupe;
@@ -361,9 +363,23 @@ function carteRadiateur(p) {
     ${modesRadiateur(p)}
     ${c.aide ? `<p class="explic">${esc(c.aide)}</p>` : ''}${blocConso(p)}</section>`;
 }
+// Boutons de mode « pastilles » (proposition B) : un pictogramme et une couleur par mode
+const STYLE_MODE = {
+  Comfort: ['soleil', '#C8691C', '#FDEBDD', '#7A3410'],
+  ComfortMinus1: ['lune', '#5B5BA8', '#ECECF7', '#2E2E6B'],
+  ComfortMinus2: ['thermoMoins', '#B4561A', '#FBEDE4', '#6E2F0B'],
+  Eco: ['feuille', '#2F6B4F', '#E3EFE6', '#1F4A35'],
+  FrostProtection: ['flocon', '#1E7FAE', '#DCEBF5', '#0E3A4D'],
+  Off: ['marche', '#56656F', '#E6EAED', '#22303A'],
+};
+function boutonMode(valeur, actif, libelle, sous, action) {
+  const [i, c, bg, t] = STYLE_MODE[valeur] || ['info', '#56656F', '#EEF1F3', '#22303A'];
+  return `<button class="bmode${actif ? ' on' : ''}" aria-pressed="${actif}" style="--c:${c};--bg:${bg};--t:${t}" data-a='${attrJ(action)}'>
+    ${ic(i, 24, c, 2)}<b>${esc(libelle)}</b><span>${actif ? ic('valide', 12, t, 3.2) + 'actif' : esc(sous || '')}</span></button>`;
+}
 function modesRadiateur(p) {
   const c = p.chauffage;
-  return `<div class="modes6">${c.modes.map(m => `<button class="${m.valeur === c.mode ? 'on' : ''}" aria-pressed="${m.valeur === c.mode}" data-a='${attrJ({ type: 'mode', piece: p.id, valeur: m.valeur })}'><b>${m.valeur === c.mode ? ic('valide', 14, '#FFFFFF', 3) : ''}${esc(m.libelle)}</b><span>${esc(m.sous)}</span></button>`).join('')}</div>`;
+  return `<div class="modes6 bmodes">${c.modes.map(m => boutonMode(m.valeur, m.valeur === c.mode, m.libelle, m.sous, { type: 'mode', piece: p.id, valeur: m.valeur })).join('')}</div>`;
 }
 function blocConso(p) {
   const k = p.chauffage_conso;
@@ -498,7 +514,7 @@ async function vueEnergie(fin, nTxt) {
   const gauche = `${tuiles}<section class="carte"><h2>Consommation par jour, en kWh</h2><div class="doux petit" style="margin:-6px 0 8px">${esc(N.lib.charAt(0).toUpperCase() + N.lib.slice(1))}</div>${graphe(N.jours)}</section>
     <p class="doux petit">${N.linky ? 'Toute la maison : compteur Linky, données de la veille transmises chaque matin par Enedis. ' : 'Compteur Linky pas encore relié : seuls les radiateurs sont affichés. '}Chauffage : mesuré par les radiateurs pilotés. Les poêles à granulés ne figurent pas dans ces chiffres, à part leur allumage électrique. Montants en euros estimés au prix moyen de ${esc(N.prix)} € le kWh.</p>`;
   const droiteCol = `<section class="carte"><h2 style="margin-bottom:0">Chauffage par radiateur</h2><div class="doux petit" style="margin-bottom:10px">Sur ${n > 1 ? n + ' jours' : esc(N.lib)}</div>
-      ${N.rad.map(r => `<div class="barre-rad"><div class="ligne"><span style="flex:1">${esc(r.nom)}</span><b>${esc(r.texte)} kWh</b></div><div class="jauge"><div style="width:${Math.round(100 * r.kwh / rmax)}%"></div></div></div>`).join('')}
+      ${N.rad.map(r => `<a class="barre-rad lien-rad" href="#/radiateur/${encodeURIComponent(r.piece || '')}" aria-label="Détail du radiateur ${esc(r.nom)}"><div class="ligne"><span style="flex:1">${esc(r.nom)}</span><b>${esc(r.texte)} kWh</b>${ic('suite', 16, '#3A6EA5', 2.6)}</div><div class="jauge"><div style="width:${Math.round(100 * r.kwh / rmax)}%"></div></div></a>`).join('')}
       <div class="doux petit ligne" style="align-items:flex-start;margin-top:8px">${ic('info', 16, '#56656F')}<span>Chambre Refuge : radiateur pas encore piloté, sa consommation est comprise dans « autres usages ».</span></div></section>
     <section class="carte ligne">${ic('horloge', 24, '#3A6EA5')}<div style="flex:1"><b>Aujourd’hui, radiateurs</b><div class="doux petit">Mesuré en direct depuis minuit · ${esc(N.aujourdhui_e || '')}</div></div><span class="gros">${esc(N.aujourdhui)} kWh</span></section>
     ${carteEauChaude()}`;
