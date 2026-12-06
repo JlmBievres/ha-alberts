@@ -39,7 +39,7 @@ def etats():
         "weather.val_des_pres": _e("rainy", temperature=4.1, humidity=90, pressure=1007.5, wind_speed=10.8, wind_bearing=202, cloud_coverage=90),
         "sensor.05_weather_alert": _e("Jaune"),
         "sun.sun": _e("below_horizon", next_dawn=_iso(7, 0), next_rising=_iso(7, 32), next_noon=_iso(12, 20),
-                      next_setting=_iso(17, 8), next_dusk=_iso(17, 40)),
+                      next_setting=_iso(17, 8), next_dusk=_iso(17, 40), elevation=21.6, azimuth=192.9),
         "input_boolean.booleen_convecteur_tarif_nuit": _e("on"),
         "switch.atelier_chauffe_eau": _e("on"),
         "switch.prise_chauffe_eau_switch_3": _e("on"),

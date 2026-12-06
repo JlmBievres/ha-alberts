@@ -618,9 +618,14 @@ def meteo(CFG):
              for f in prev.get("daily", [])[:5]]
     s = (CACHE["etats"].get(M.get("soleil")) or {}).get("attributes", {})
     hm = lambda k: _instant(s[k]).strftime("%H:%M") if s.get(k) else None
+    hd = lambda k: (lambda t: round(t.hour + t.minute / 60, 3))(_instant(s[k])) if s.get(k) else None   # heure décimale (même heure à 1 min près d'un jour à l'autre)
+    n = maintenant()
     return {"lieu": M.get("lieu", ""), "cond": etat(eid), "cond_txt": CONDITIONS.get(etat(eid), etat(eid)),
             "t": fmt(a.get("temperature")), "humidite": a.get("humidity"), "pression": fmt(a.get("pressure")),
             "vent": fmt(a.get("wind_speed")), "vent_dir": a.get("wind_bearing"), "nuages": a.get("cloud_coverage"),
             "vigilance": etat(M.get("vigilance")), "heures": heures, "jours": jours,
             "soleil": {"aube": hm("next_dawn"), "lever": hm("next_rising"), "midi": hm("next_noon"),
-                       "coucher": hm("next_setting"), "crepuscule": hm("next_dusk")}}
+                       "coucher": hm("next_setting"), "crepuscule": hm("next_dusk"),
+                       "h": {"aube": hd("next_dawn"), "lever": hd("next_rising"), "midi": hd("next_noon"),
+                             "coucher": hd("next_setting"), "crepuscule": hd("next_dusk"), "maintenant": round(n.hour + n.minute / 60, 3)},
+                       "maintenant": n.strftime("%H:%M"), "hauteur": s.get("elevation"), "azimut": s.get("azimuth")}}

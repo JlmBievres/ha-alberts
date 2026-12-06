@@ -452,6 +452,41 @@ document.addEventListener('change', e => {
 });
 
 // ------------------------------------------------------------------ météo
+// Course du soleil sur 24 h (entité sun.sun), dessinée en SVG
+const DIRECTIONS = ['Nord', 'Nord-nord-est', 'Nord-est', 'Est-nord-est', 'Est', 'Est-sud-est', 'Sud-est', 'Sud-sud-est', 'Sud', 'Sud-sud-ouest', 'Sud-ouest', 'Ouest-sud-ouest', 'Ouest', 'Ouest-nord-ouest', 'Nord-ouest', 'Nord-nord-ouest'];
+function duree(h) { const m = Math.round(h * 60); return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; }
+function carteSoleil(S0) {
+  const h = S0 && S0.h;
+  if (!h || h.lever == null || h.coucher == null || h.midi == null) return `<div class="carte"><h2>Soleil</h2><p class="doux">Données du soleil indisponibles.</p></div>`;
+  const W = 600, Hh = 140, hor = 80, K = 95, n = h.maintenant;
+  const w = 2 * Math.PI / 24, c0 = Math.cos(w * (h.midi - h.lever));
+  const y = t => { const e = Math.cos(w * (t - h.midi)) - c0; return hor - K * e * (e > 0 ? 1 : 0.4); };
+  const X = t => t / 24 * W, P = L => 'M' + L.map(([a, b]) => `${a.toFixed(1)} ${b.toFixed(1)}`).join(' L') + ' Z';
+  const pts = []; for (let i = 0; i <= 192; i++) { const t = i / 8; pts.push([X(t), y(t)]); }
+  const avant = pts.filter(p => p[0] <= X(h.lever)).concat([[X(h.lever), hor]]);
+  const apres = [[X(h.coucher), hor]].concat(pts.filter(p => p[0] >= X(h.coucher)));
+  const leve = n > h.lever && n < h.coucher;
+  const jour = leve ? [[X(h.lever), hor]].concat(pts.filter(p => p[0] > X(h.lever) && p[0] < X(n)), [[X(n), y(n)], [X(n), hor]]) : [];
+  const nx = X(n), ny = y(n), astre = leve
+    ? `<circle cx="${nx}" cy="${ny}" r="16" fill="#F8C81E" opacity=".28"/><circle cx="${nx}" cy="${ny}" r="11" fill="#F8C81E" stroke="#E0A800" stroke-width="1.5"/>`
+    : `<circle cx="${nx}" cy="${ny}" r="10" fill="#E8EDF2" stroke="#8A97A1" stroke-width="1.5"/><circle cx="${nx + 4}" cy="${ny - 3}" r="8" fill="#22214F"/>`;
+  const svg = `<svg viewBox="0 0 ${W} ${Hh}" width="100%" role="img" aria-label="Course du soleil : lever ${S0.lever}, coucher ${S0.coucher}. Il est ${S0.maintenant}." style="display:block">
+    <defs><linearGradient id="g-nuit" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3E3A8C"/><stop offset="1" stop-color="#22214F"/></linearGradient>
+    <linearGradient id="g-jour" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BFE0F7"/><stop offset="1" stop-color="#7DBBE8"/></linearGradient></defs>
+    <path d="${P(avant)}" fill="url(#g-nuit)"/><path d="${P(apres)}" fill="url(#g-nuit)" opacity=".55"/>${jour.length ? `<path d="${P(jour)}" fill="url(#g-jour)"/>` : ''}
+    <path d="${'M' + pts.map(([a, b]) => `${a.toFixed(1)} ${b.toFixed(1)}`).join(' L')}" fill="none" stroke="#8A97A1" stroke-width="1.5"/>
+    <line x1="0" y1="${hor}" x2="${W}" y2="${hor}" stroke="#8A97A1" stroke-width="1.2"/>
+    <line x1="${X(h.lever)}" y1="4" x2="${X(h.lever)}" y2="${hor}" stroke="#C5CED5"/><line x1="${X(h.coucher)}" y1="4" x2="${X(h.coucher)}" y2="${hor}" stroke="#C5CED5"/>
+    ${astre}<text x="${nx}" y="${ny - 20}" text-anchor="middle" font-size="13" font-weight="800" fill="#22303A">${esc(S0.maintenant)}</text></svg>`;
+  const lab = (t, v, c) => `<div><span class="lab" style="color:${c || '#B86A00'}">${t}</span><b>${esc(v || '–')}</b></div>`;
+  const reste = leve ? ['Coucher dans', duree(h.coucher - n)] : ['Lever dans', duree((h.lever - n + 24) % 24)];
+  const dir = S0.azimut != null ? DIRECTIONS[Math.round(S0.azimut / 22.5) % 16] : '–';
+  const pil = (t, v) => `<div><span>${t}</span><b>${esc(v)}</b></div>`;
+  return `<div class="carte soleil-carte"><h2 class="ligne" style="gap:8px">${ic('soleil', 20, '#E0A800', 2.2)}Soleil aujourd’hui</h2>
+    <div class="soleil-haut"><div style="left:${(h.lever / 24 * 100).toFixed(1)}%">${lab('Lever du soleil', S0.lever)}</div><div style="left:${(h.coucher / 24 * 100).toFixed(1)}%">${lab('Coucher du soleil', S0.coucher)}</div></div>${svg}
+    <div class="soleil-bas">${lab('Aube', S0.aube, '#6B5FB5')}${lab('Midi solaire', S0.midi)}${lab('Crépuscule', S0.crepuscule, '#6B5FB5')}</div>
+    <div class="soleil-infos">${pil('Durée du jour', duree(h.coucher - h.lever))}${pil(reste[0], reste[1])}${pil('Hauteur', S0.hauteur != null ? String(Math.round(S0.hauteur * 10) / 10).replace('.', ',') + '°' : '–')}${pil('Direction', dir)}</div></div>`;
+}
 const VENTS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSO', 'SO', 'OSO', 'O', 'ONO', 'NO', 'NNO'];
 const CIEL = { 'clear-night': '☾', sunny: '☀', partlycloudy: '⛅', cloudy: '☁', rainy: '🌧', pouring: '🌧', snowy: '❄', 'snowy-rainy': '🌨', fog: '🌫', lightning: '⚡', 'lightning-rainy': '⛈', windy: '💨', hail: '🌨' };
 async function vueMeteo() {
@@ -470,7 +505,7 @@ async function vueMeteo() {
       <div class="g2f" style="margin-top:12px"><div><span class="doux">Vent</span><br><b>${vd}${esc(M.vent || '–')} km/h</b></div><div><span class="doux">Humidité</span><br><b>${M.humidite ?? '–'} %</b></div>
       <div><span class="doux">Pression</span><br><b>${esc(M.pression || '–')} hPa</b></div><div><span class="doux">Nuages</span><br><b>${M.nuages ?? '–'} %</b></div></div></div>
     <div class="carte"><h2>Prochaines heures</h2><div class="heures">${M.heures.map(x => `<div><b>${esc(x.h)}</b><div style="font-size:22px" aria-hidden="true">${CIEL[x.cond] || ''}</div><b>${esc(x.t)}°</b><div class="petit" style="color:#3A6EA5">${esc(x.mm)} mm</div></div>`).join('')}</div></div>
-    <div class="carte"><h2>Soleil</h2><div class="soleil">${[['Aube', 'aube'], ['Lever', 'lever'], ['Midi solaire', 'midi'], ['Coucher', 'coucher'], ['Crépuscule', 'crepuscule']].map(([l, k]) => `<div><span class="doux petit">${l}</span><br><b>${esc(M.soleil[k] || '–')}</b></div>`).join('')}</div></div></div>
+    ${carteSoleil(M.soleil)}</div>
     <div class="col"><div class="carte jours"><h2>Prochains jours</h2>${M.jours.map(j => `<div class="j"><b>${esc(j.j)}</b><span><span aria-hidden="true">${CIEL[j.cond] || ''}</span> <span class="doux">${esc(j.mm)} mm</span></span><b>${esc(j.max)}°</b><span style="color:#3A6EA5;font-weight:700">${esc(j.min)}°</span></div>`).join('')}</div>
     <div class="conseils-sejour"><h2 style="font-size:19px;margin-bottom:6px">Conseils pour votre séjour</h2><ul style="margin:0;padding-left:20px;line-height:1.6">${conseils.map(c => `<li>${c}</li>`).join('')}</ul></div></div></div>`;
 }

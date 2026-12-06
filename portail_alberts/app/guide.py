@@ -89,6 +89,15 @@ def photo(nom):
     return None
 
 
+def _heure_locale():
+    try:
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        return datetime.now(ZoneInfo(os.environ.get("TZ") or "Europe/Paris")).strftime("%d/%m %H:%M")
+    except Exception:
+        return time.strftime("%d/%m %H:%M")
+
+
 # ------------------------------------------------------------ synchronisation git
 def synchroniser():
     o = options()
@@ -122,7 +131,7 @@ def synchroniser():
                 raise RuntimeError((r.stderr or r.stdout).strip().splitlines()[-1])
         v = subprocess.run(["git", "-C", str(CLONE), "log", "-1", "--format=%h %cd", "--date=short"],
                            capture_output=True, text=True).stdout.strip()
-        ETAT.update(synchro=time.strftime("%d/%m %H:%M"), erreur=None, version=v)
+        ETAT.update(synchro=_heure_locale(), erreur=None, version=v)
         _MEMO["mtime"] = None
         print(f"Guide synchronisé : {v}", flush=True)
     except Exception as exc:
