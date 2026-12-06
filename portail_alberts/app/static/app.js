@@ -65,6 +65,8 @@ async function rafraichir() {
   try {
     S.etat = await api('/api/etat');
     S.derniere = Date.now(); S.horsLigne = false;
+    // Nouvelle version installée : la page se recharge seule (évite les anciens onglets qui tournent en boucle)
+    if (S.etat.version) { S.version = S.version || S.etat.version; if (S.etat.version !== S.version) return location.reload(); }
   } catch (e) {
     S.horsLigne = true; S.essai = 20;
   }

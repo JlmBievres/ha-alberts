@@ -31,7 +31,7 @@ def _requetes(reqs):
                 fin = maison._instant(q["end_time"])
                 out.append(demo.stats(q["statistic_ids"], deb, fin, q["period"], ["change"]))
         return out
-    return ha.ws_requetes(reqs)
+    return ha.ws_requetes(reqs, timeout=90)   # statistiques : requêtes lentes sur le Pi
 
 
 def statistique_linky():
@@ -128,16 +128,40 @@ def calculer(CFG, fin=None, n=7):
             "calcule": now.strftime("%H:%M")}
 
 
+_VERROU = threading.Lock()
+_ECHECS = {}           # clé -> horodatage du dernier échec
+
+
 def energie(CFG, fin=None, n=7):
-    """Résultat mis en cache 10 minutes par couple (jour de fin, nombre de jours)."""
+    """Résultat mis en cache 10 minutes par couple (jour de fin, nombre de jours).
+    Un seul calcul à la fois (les requêtes de statistiques chargent beaucoup le Pi), et après un échec
+    on attend 2 minutes avant de réessayer, pour ne jamais saturer Home Assistant."""
+    try:
+        n = max(1, min(90, int(n)))
+    except (TypeError, ValueError):
+        n = 7
     cle = f"{fin or ''}/{n}"
     v = _CACHE.get(cle)
     if v and time.time() - v[0] < 600:
         return v[1]
-    r = calculer(CFG, fin, n)
+    if time.time() - _ECHECS.get(cle, 0) < 120:
+        raise RuntimeError("dernier calcul en échec, nouvel essai dans 2 minutes")
+    if not _VERROU.acquire(timeout=100):
+        raise RuntimeError("calcul déjà en cours")
+    try:
+        v = _CACHE.get(cle)
+        if v and time.time() - v[0] < 600:
+            return v[1]
+        r = calculer(CFG, fin, n)
+    except Exception:
+        _ECHECS[cle] = time.time()
+        raise
+    finally:
+        _VERROU.release()
     if len(_CACHE) > 50:
         _CACHE.clear()
     _CACHE[cle] = (time.time(), r)
+    _ECHECS.pop(cle, None)
     return r
 
 

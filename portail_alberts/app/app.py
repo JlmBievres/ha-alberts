@@ -19,7 +19,7 @@ import ha
 import maison
 import energie
 
-VERSION = "0.8.2"
+VERSION = "0.8.3"
 ICI = Path(__file__).parent
 STATIC = ICI / "static"
 maison.DEMO = os.environ.get("DEMO") == "1"
@@ -120,7 +120,7 @@ class Handler(BaseHTTPRequestHandler):
                 "erreur_ha": maison.CACHE["erreur"], "nb_entites_ha": len(maison.CACHE["etats"]),
                 "entites_absentes": [e for e in ids if e not in maison.CACHE["etats"]],
                 "entites_indisponibles": [e for e in ids if maison.etat(e) == "unavailable"],
-                "guide": dict(guide.ETAT),
+                "guide": (guide.charger() and None) or dict(guide.ETAT),
                 "linky": (lambda i: i and i[:6] + "…" + i[-4:])(energie.statistique_linky()),
                 "conso24": {"compteurs_lus": sum(1 for v in maison.CONSO24["valeurs"].values() if v is not None),
                             "erreur": maison.CONSO24["erreur"]}})

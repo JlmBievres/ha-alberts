@@ -266,7 +266,7 @@ def _calcul_conso24(ids):
             import demo
             r = demo.stats(ids, debut.replace(minute=0, second=0, microsecond=0), fin, "hour", ["change"])
         else:
-            r = ha.ws_requetes([{"type": "recorder/statistics_during_period", "start_time": debut.isoformat(),
+            r = ha.ws_requetes(timeout=90, requetes=[{"type": "recorder/statistics_during_period", "start_time": debut.isoformat(),
                                  "end_time": fin.isoformat(), "statistic_ids": ids, "period": "hour",
                                  "types": ["change"], "units": {"energy": "kWh"}}])[0]
             if isinstance(r, dict) and r.get("erreur"):

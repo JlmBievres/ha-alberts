@@ -101,8 +101,12 @@ def synchroniser():
         ETAT.update(synchro="échec", erreur="Clé de déploiement absente : /addon_configs/<id>_portail_alberts/guide_deploy_key")
         return
     cle = DATA / "deploy_key"
-    shutil.copyfile(cle_src, cle)
-    os.chmod(cle, 0o600)
+    try:
+        shutil.copyfile(cle_src, cle)
+        os.chmod(cle, 0o600)
+    except Exception as exc:
+        ETAT.update(synchro="échec", erreur=f"Clé de déploiement illisible : {exc}")
+        return
     env = dict(os.environ, GIT_SSH_COMMAND=f"ssh -i {cle} -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new "
                                            f"-o UserKnownHostsFile={DATA / 'known_hosts'}")
     try:

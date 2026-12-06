@@ -104,9 +104,9 @@ class WebSocket:
             pass
 
 
-def ws_requetes(requetes):
+def ws_requetes(requetes, timeout=15):
     """Ouvre une connexion, s'authentifie, envoie les requêtes, renvoie leurs résultats."""
-    ws = WebSocket(WS_URL)
+    ws = WebSocket(WS_URL, timeout=timeout)
     try:
         if ws.recevoir().get("type") != "auth_required":
             raise ConnectionError("Réponse inattendue de HA")
