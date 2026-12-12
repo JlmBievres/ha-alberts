@@ -489,3 +489,34 @@ a.lien-rad .ligne{gap:6px}
 /* 0.9.4 : appareils mesurés (déshumidificateur) */
 .jour-cal.euros{height:52px}
 .jour-cal small.e{font-size:11px;color:#0E3A4D}
+
+/* 0.10.0 : écran Températures (vue d'ensemble et détail d'une pièce) */
+.segment-t{flex:none;background:#fff;border:1px solid #D3DCE3;padding:3px}
+.segment-t a,.segment-t button{flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 14px;border:0;border-radius:8px;background:transparent;color:var(--encre);font-weight:600;font-size:15px;text-decoration:none;white-space:nowrap}
+.segment-t a.on,.segment-t button.on{background:var(--bleu);color:#fff;font-weight:800}
+.point-t{width:10px;height:10px;border-radius:5px;display:inline-block;flex-shrink:0}
+.kpis .kpi em.kpi-t{display:block;font-style:normal;font-weight:800;color:var(--bleu-ink);font-size:15px}
+a.lien-kpi{text-decoration:none;color:inherit}
+a.lien-kpi:hover{border-color:var(--bleu)}
+.titre-niveau{font-size:19px;font-weight:800;color:var(--bleu-ink);margin:6px 0 -4px}
+a.tuile-t{display:flex;flex-direction:column;gap:3px;background:#fff;border:1px solid #D3DCE3;border-radius:10px;padding:12px 14px;text-decoration:none;color:var(--encre);font-weight:400;box-shadow:0 1px 3px rgba(34,48,58,.07)}
+a.tuile-t:hover{border-color:var(--bleu)}
+.val-t{font-size:28px;font-weight:800;line-height:1.15}
+.hum-t{gap:4px 6px;font-weight:700;font-size:14px;flex-wrap:wrap;white-space:nowrap}.hum-t span{font-weight:600;color:#3E4C56;font-size:13px}
+.mini-t{width:100%;height:36px;display:block;margin-top:2px}
+.puces-t{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 6px}
+.puce-t{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border-radius:999px;font-size:14px;font-weight:700;border:2px solid transparent;background:var(--trait2);color:var(--doux)}
+.puce-t[aria-pressed=true]{background:#fff;color:var(--encre);border-color:var(--c)}
+.tableau-t{width:100%;border-collapse:separate;border-spacing:0;font-size:15px}
+.tableau-t th{font-size:13px;color:var(--doux);font-weight:700;text-align:left;padding:10px 10px;border-bottom:1px solid var(--trait)}
+.tableau-t td{padding:9px 10px;border-bottom:1px solid var(--trait2);white-space:nowrap}
+.tableau-t tbody tr:last-child td{border-bottom:0}
+.tableau-t .n{text-align:right}
+.case-t{gap:10px}.case-t i{width:18px;height:18px;border-radius:5px;border:2px solid #8B939E;background:#fff}
+.case-t[aria-pressed=true] i{background:var(--bleu);border-color:var(--bleu)}
+.jour-t{height:auto;min-height:70px;background:#fff;border:1px solid #DCE3E8;gap:2px}
+.jour-t.vide{background:var(--fond);border-style:dashed}
+.jour-t b{font-size:12px}
+.barre-j{display:block;position:relative;height:5px;border-radius:3px;background:var(--trait2);overflow:hidden}
+.barre-j i{position:absolute;top:0;bottom:0;border-radius:3px;background:#C8335F}
+@media (max-width:899px){.jour-t b{font-size:10px}.jour-t{padding:3px}.ctrl-energie .champ{flex-basis:100%}.segment-t{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}.segment-t a,.segment-t button{padding:0 6px;font-size:14px}}

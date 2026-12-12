@@ -59,6 +59,8 @@ meteo:
 #            alimentation : prise dont dépend la lampe (Hue : prise de la télévision)
 #   scenes : listes de scènes Home Assistant (4 au plus par liste)
 #   porte : capteur(s) d'ouverture ; infos : états affichés en lecture seule
+#   niveau : « Rez-de-chaussée » ou « Étage » pour l'écran Températures (sinon niveau connu par l'id de la pièce)
+#   masquer_temperatures: true : pièce absente de l'écran Températures (ex. capteur mal placé)
 pieces:
   - id: sejour
     nom: Séjour

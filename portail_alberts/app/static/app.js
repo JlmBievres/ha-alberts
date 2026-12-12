@@ -89,7 +89,7 @@ function enFond(cle, url, duree) {
   if ((v && Date.now() - v._t < duree) || S['_' + cle]) return v;
   S['_' + cle] = true;
   api(url).then(d => { d._t = Date.now(); S[cle] = d; }, () => { if (!S[cle]) S[cle] = { _t: Date.now(), _ko: true }; })
-    .finally(() => { delete S['_' + cle]; if (['radiateur', 'appareil'].includes(route().r)) rendre(false); });
+    .finally(() => { delete S['_' + cle]; const r = route().r; if (['radiateur', 'appareil'].includes(r)) rendre(false); else if (['temperatures', 'temperature'].includes(r)) rendre(false, true); });
   return v;
 }
 const urlRad = (id, mois, app) => `/api/radiateur?piece=${encodeURIComponent(id)}${mois ? '&mois=' + mois : ''}${app ? '&appareil=' + encodeURIComponent(app) : ''}`;
@@ -159,21 +159,21 @@ document.addEventListener('input', e => {
 // ------------------------------------------------------------------ routage
 const route = () => { const [r = '', a = '', b = ''] = location.hash.replace(/^#\/?/, '').split('/'); return { r, a: decodeURIComponent(a), b }; };
 window.addEventListener('hashchange', () => { S.pile++; rendre(true); });
-const MENU = [['', 'maison', 'Maison', 'bleu'], ['lumieres', 'lumieres', 'Lumières', 'bleu'], ['energie', 'eclair', 'Énergie', 'violet'], ['meteo', 'meteo', 'Météo', 'violet'],
+const MENU = [['', 'maison', 'Maison', 'bleu'], ['lumieres', 'lumieres', 'Lumières', 'bleu'], ['energie', 'eclair', 'Énergie', 'violet'], ['temperatures', 'chauffage', 'Températures', 'bleu', 'Temp.'], ['meteo', 'meteo', 'Météo', 'violet'],
   ['guide', 'guide', 'Guide', 'jaune'], ['prises', 'prise', 'Prises', 'ardoise']];
-const ACTIF = { '': '', piece: '', radiateur: '', appareil: '', lumieres: 'lumieres', energie: 'energie', meteo: 'meteo', guide: 'guide', depannage: 'guide', prises: 'prises' };
+const ACTIF = { '': '', piece: '', radiateur: '', appareil: '', lumieres: 'lumieres', energie: 'energie', temperatures: 'temperatures', temperature: 'temperatures', meteo: 'meteo', guide: 'guide', depannage: 'guide', prises: 'prises' };
 function menu(r) {
   const actif = ACTIF[r] ?? '';
   $('#menu').innerHTML = `<a class="marque" href="#/">${LOGO}<span><b>Les Alberts</b><small>MONTGENÈVRE</small></span></a>` +
     MENU.map(([h, i, l, c]) => `<a class="it s-${c}${h === actif ? ' on' : ''}" href="#/${h}"${h === actif ? ' aria-current="page"' : ''}>${ic(i, 24)}${l}</a>`).join('');
-  $('#onglets').innerHTML = MENU.map(([h, i, l, c]) => `<a class="s-${c}${h === actif ? ' on' : ''}" href="#/${h}">${ic(i)}${l}</a>`).join('');
+  $('#onglets').innerHTML = MENU.map(([h, i, l, c, court]) => `<a class="s-${c}${h === actif ? ' on' : ''}" href="#/${h}"${court ? ` aria-label="${l}"` : ''}>${ic(i)}${court || l}</a>`).join('');
 }
-const VUES = { '': accueil, piece: vuePiece, radiateur: vueRadiateur, appareil: vueAppareil, lumieres: vueLumieres, energie: vueEnergie, meteo: vueMeteo, guide: vueGuide, depannage: vueDepannage, prises: vuePrises };
-const STATIQUES = new Set(['energie', 'guide', 'depannage', 'meteo']);
+const VUES = { '': accueil, piece: vuePiece, radiateur: vueRadiateur, appareil: vueAppareil, lumieres: vueLumieres, energie: vueEnergie, temperatures: vueTemperatures, temperature: vueTemperature, meteo: vueMeteo, guide: vueGuide, depannage: vueDepannage, prises: vuePrises };
+const STATIQUES = new Set(['energie', 'guide', 'depannage', 'meteo', 'temperatures', 'temperature']);
 
-async function rendre(nouvelle = true) {
+async function rendre(nouvelle = true, force = false) {
   const { r, a, b } = route();
-  if (!nouvelle && STATIQUES.has(r)) return;
+  if (!nouvelle && !force && STATIQUES.has(r)) return;
   menu(r);
   const v = VUES[r] || accueil;
   if (!S.etat && !STATIQUES.has(r)) {
@@ -586,6 +586,164 @@ async function vueEnergie(fin, nTxt) {
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.matches && t.matches('input[data-energie-n]') && t.value) location.hash = `#/energie/${t.value}/${t.dataset.energieN}`;
+});
+
+// ------------------------------------------------------------------ températures (0.10)
+// Vue d'ensemble (#/temperatures/<période>/<jour>) et détail d'une pièce (#/temperature/<pièce>/<période>~<mois>).
+// Historique : statistiques de Home Assistant (moyenne, min, max), calculées par le serveur.
+const PAL_T = ['#1E5A8A', '#C27012', '#1F8A7E', '#B5542A', '#8E44AD', '#8A6A10', '#C8335F', '#3B6FD6', '#4D8A12', '#0E6E8C', '#9C3D8F'];
+const EXT_T = '#6B7480';
+const PER_T = [['24h', '24 h'], ['7j', '7 jours'], ['30j', '30 jours'], ['12m', '12 mois']];
+const perT = p => PER_T.some(x => x[0] === p) ? p : '7j';
+const humT = h => h == null ? null : h < 40 ? ['Sec', '#3B82C4'] : h <= 60 ? ['Confort', '#2F9E5B'] : h <= 70 ? ['Élevée', '#E08A1E'] : ['Très humide', '#D64545'];
+const v1 = v => v == null ? '—' : (Math.round(v * 10) / 10).toFixed(1).replace('.', ',');
+const degT = v => v == null ? '—' : v1(v) + ' °C';
+const pcT = v => v == null ? '—' : Math.round(v) + ' %';
+const pointT = c => `<i class="point-t" style="background:${c}"></i>`;
+const couleursT = T => { const c = {}; let i = 0; T.series.forEach(s => { c[s.id] = s.id === 'exterieur' ? EXT_T : PAL_T[i++ % PAL_T.length]; }); return c; };
+function visiblesT(T) {
+  if (!S.tVis) { S.tVis = {}; let n = 0; T.series.forEach(s => { S.tVis[s.id] = s.id === 'exterieur' || n++ < 4; }); }
+  return S.tVis;
+}
+function miniT(serie, coul) {
+  if (!serie || serie.length < 2) return '<div class="mini-t"></div>';
+  const m = 60, pts = Array.from({ length: m }, (_, i) => serie[Math.round(i * (serie.length - 1) / (m - 1))]);
+  const lo = Math.min(...pts.map(p => p[1])), hi = Math.max(...pts.map(p => p[1])), sp = (hi - lo) || 1;
+  const d = pts.map((p, i) => (i ? 'L' : 'M') + (p[0] * 160).toFixed(1) + ' ' + (33 - (p[1] - lo) / sp * 30).toFixed(1)).join(' ');
+  return `<svg class="mini-t" viewBox="0 0 160 36" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" fill="none" stroke="${coul}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+}
+// Courbes : lignes [{serie, coul, pointille, k (1 = moyenne)}], échelle commune ; axe : [{x, lab}]
+function courbesT(lignes, axe, { hum = false, droite = null, hauteur = 240 } = {}) {
+  const W = 940, H = hauteur, X0 = 46, X1 = droite ? W - 46 : W - 8, Y0 = 10, Y1 = H - 26;
+  const vals = lignes.filter(l => !l.axeDroit).flatMap(l => l.serie.map(p => p[1]));
+  if (!vals.length) return '<p class="doux">Pas encore d’historique pour ces capteurs.</p>';
+  const pas = hum ? 10 : 5;
+  let lo = Math.floor(Math.min(...vals) / pas) * pas, hi = Math.ceil(Math.max(...vals) / pas) * pas;
+  if (hi === lo) hi = lo + pas;
+  const y = v => Y1 - (v - lo) / (hi - lo) * (Y1 - Y0), x = f => X0 + f * (X1 - X0);
+  const nb = Math.round((hi - lo) / pas);
+  const yD = droite ? (v => Y1 - (v - droite.lo) / (droite.hi - droite.lo) * (Y1 - Y0)) : null;
+  let g = '';
+  if (hum) g += `<rect x="${X0}" y="${y(Math.min(60, hi)).toFixed(1)}" width="${X1 - X0}" height="${Math.max(0, y(Math.max(40, lo)) - y(Math.min(60, hi))).toFixed(1)}" fill="#2F9E5B" fill-opacity=".08"/>`;
+  if (droite) g += `<rect x="${X0}" y="${yD(60).toFixed(1)}" width="${X1 - X0}" height="${(yD(40) - yD(60)).toFixed(1)}" fill="#2F9E5B" fill-opacity=".07"/>`;
+  for (let i = 0; i <= nb; i++) {
+    const v = lo + i * pas, yy = y(v).toFixed(1);
+    g += `<line x1="${X0}" x2="${X1}" y1="${yy}" y2="${yy}" stroke="#E6EAF0"/><text x="${X0 - 6}" y="${+yy + 4}" text-anchor="end" font-size="12" fill="${droite ? '#9B2A4C' : '#56656F'}">${v}${hum ? ' %' : ' °'}</text>`;
+    if (droite) g += `<text x="${X1 + 6}" y="${+yy + 4}" font-size="12" fill="#1E5A8A">${Math.round(droite.lo + i * (droite.hi - droite.lo) / nb)} %</text>`;
+  }
+  if (!hum && lo <= 5 && hi >= 5) g += `<line x1="${X0}" x2="${X1}" y1="${y(5).toFixed(1)}" y2="${y(5).toFixed(1)}" stroke="#D64545" stroke-width="1.2" stroke-dasharray="5 4"/><text x="${X0 + 4}" y="${(y(5) - 5).toFixed(1)}" font-size="12" fill="#B3261E">Hors-gel 5 °C</text>`;
+  axe.forEach(a => { g += `<text x="${x(a.x).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="12" fill="#56656F">${esc(a.lab)}</text>`; });
+  lignes.forEach(l => {
+    const f = l.axeDroit ? yD : y;
+    if (!l.serie.length || !f) return;
+    const d = l.serie.map((p, i) => (i ? 'L' : 'M') + x(p[0]).toFixed(1) + ' ' + f(p[1]).toFixed(1)).join(' ');
+    g += `<path d="${d}" fill="none" stroke="${l.coul}" stroke-width="${l.epais || 2.2}"${l.pointille ? ' stroke-dasharray="6 4"' : ''} stroke-linejoin="round"/>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(lignes.map(l => l.nom).join(', '))}" style="display:block;font-family:Nunito,sans-serif">${g}</svg>`;
+}
+const segT = (liste, actif, lien) => `<div class="segment segment-t" role="group" aria-label="Période">${liste.map(([k, l]) => `<a class="${k === actif ? 'on' : ''}" href="${lien(k)}"${k === actif ? ' aria-current="true"' : ''}>${l}</a>`).join('')}</div>`;
+const legendeHum = `<div class="legende"><span>${pointT('#3B82C4')}Sec &lt; 40 %</span><span>${pointT('#2F9E5B')}Confort 40–60 %</span><span>${pointT('#E08A1E')}Élevée 60–70 %</span><span>${pointT('#D64545')}Très humide &gt; 70 %</span></div>`;
+
+function vueTemperatures(perTxt, fin) {
+  const per = perT(perTxt), f = /^\d{4}-\d{2}-\d{2}$/.test(fin || '') ? fin : '';
+  const T0 = enFond(`temp_${per}_${f}`, `/api/temperatures?periode=${per}${f ? '&fin=' + f : ''}`, 300000), T = T0 && !T0._ko ? T0 : null;
+  const h = bandeau('bleu', 'S’informer', 'Températures', { droite: '<span class="droite">Capteurs : en direct<br>Historique : Home Assistant</span>' });
+  const lien = (p, d) => `#/temperatures/${p}${d ? '/' + d : ''}`;
+  const mes = S.tMes === 'h' ? 'h' : 't';
+  const ctrl = `<div class="ctrl-energie"><label class="champ">Jour<input type="date" value="${T ? T.fin : f}" max="${T ? T.aujourdhui : ''}" data-temp-fin="${per}" aria-label="Dernier jour affiché"></label>
+    <div class="champ"><span>Période</span>${segT(PER_T, per, p => lien(p, f))}</div>
+    <div class="champ"><span>Courbes</span><div class="segment segment-t" role="group" aria-label="Mesure affichée">
+      <button type="button" class="${mes === 't' ? 'on' : ''}" aria-pressed="${mes === 't'}" data-temp-mes="t">Température</button><button type="button" class="${mes === 'h' ? 'on' : ''}" aria-pressed="${mes === 'h'}" data-temp-mes="h">Humidité</button></div></div>
+    ${legendeHum}</div>`;
+  if (!T0) return h + ctrl + '<section class="carte doux">Lecture de l’historique des températures…</section>';
+  if (!T) return h + ctrl + '<section class="carte doux">Historique indisponible pour le moment. Réessayez dans un instant.</section>';
+  const C = couleursT(T), V = visiblesT(T), ext = T.series.find(s => s.id === 'exterieur'), int = T.series.filter(s => s.id !== 'exterieur');
+  const avecT = int.filter(s => s.t_now != null), avecH = int.filter(s => s.h_now != null);
+  const froid = avecT.length ? avecT.reduce((a, b) => b.t_now < a.t_now ? b : a) : null, humide = avecH.length ? avecH.reduce((a, b) => b.h_now > a.h_now ? b : a) : null;
+  const moy = (L, k) => L.length ? L.reduce((s, x) => s + x[k], 0) / L.length : null;
+  const perLib = (PER_T.find(x => x[0] === per) || [])[1];
+  const kpi = (t, v, s1, s2) => `<div class="kpi"><span>${t}</span><b>${v}</b><em class="kpi-t">${s1}</em><small>${s2}</small></div>`;
+  const kpis = `<div class="kpis">${ext ? kpi('Dehors, en ce moment', degT(ext.t_now), 'Humidité ' + pcT(ext.h_now), ext.rt ? `min ${degT(ext.rt.min)} · max ${degT(ext.rt.max)} sur ${perLib}` : '') : ''}
+    ${froid ? kpi('Pièce la plus froide', degT(froid.t_now), esc(froid.nom), 'Hors-gel automatique sous 5 °C') : ''}
+    ${humide ? kpi('Pièce la plus humide', pcT(humide.h_now), esc(humide.nom), 'Déshumidificateur du salon au-dessus de 64 %') : ''}
+    ${avecT.length ? kpi('Maison, en moyenne', degT(moy(avecT, 't_now')), 'Humidité ' + pcT(moy(avecH, 'h_now')), `${int.length} pièces mesurées`) : ''}</div>`;
+  const tuile = s => {
+    const hs = humT(s.h_now), r = mes === 'h' ? s.rh : s.rt, fm = mes === 'h' ? pcT : degT;
+    return `<a class="tuile-t" href="#/temperature/${encodeURIComponent(s.id)}/${per}" aria-label="${esc(s.nom)} : détail">
+      <span class="ligne" style="justify-content:space-between;gap:6px"><b>${esc(s.nom)}</b>${ic('suite', 16, 'var(--bleu)', 2.6)}</span>
+      <span class="val-t">${degT(s.t_now)}</span>
+      <span class="ligne hum-t">${ic('goutte', 15, 'var(--bleu)', 2.2)}${pcT(s.h_now)}${hs ? `${pointT(hs[1])}<span>${hs[0]}</span>` : ''}</span>
+      ${miniT(mes === 'h' ? s.h : s.t, C[s.id])}<small class="doux">${r ? `min ${fm(r.min)} · max ${fm(r.max)}` : 'Pas d’historique'}</small></a>`;
+  };
+  const niveaux = T.niveaux.filter(n => int.some(s => s.niveau === n)).map(n => `<h2 class="titre-niveau">${esc(n)}</h2><div class="grille g5">${int.filter(s => s.niveau === n).map(tuile).join('')}</div>`).join('');
+  const lignes = T.series.filter(s => V[s.id]).map(s => ({ serie: mes === 'h' ? s.h : s.t, coul: C[s.id], pointille: s.id === 'exterieur', nom: s.nom }));
+  const puces = T.series.map(s => `<button type="button" class="puce-t" data-temp-vis="${esc(s.id)}" aria-pressed="${!!V[s.id]}" style="--c:${C[s.id]}">${pointT(V[s.id] ? C[s.id] : '#C3CAD3')}${esc(s.nom)}</button>`).join('');
+  const courbe = `<section class="carte"><div class="ligne" style="justify-content:space-between;flex-wrap:wrap;align-items:flex-start"><div><h2 style="margin:0">${mes === 'h' ? 'Évolution de l’humidité, en %' : 'Évolution des températures, en °C'}</h2><div class="doux petit">${esc(T.lib)}</div></div>
+      <div class="boutons"><button type="button" class="bouton" data-temp-tout="1">Tout afficher</button><button type="button" class="bouton" data-temp-tout="0">Dehors seul</button></div></div>
+      <div class="puces-t" role="group" aria-label="Pièces affichées sur la courbe">${puces}</div>${courbesT(lignes, T.axe, { hum: mes === 'h' })}</section>`;
+  const tableau = `<section class="carte"><h2 style="margin-bottom:0">Sur la période, pièce par pièce</h2><div class="doux petit" style="margin-bottom:6px">${esc(T.lib)}</div><div style="overflow-x:auto">
+    <table class="tableau-t"><thead><tr><th>Pièce</th><th>Niveau</th><th class="n">T° min</th><th class="n">T° moyenne</th><th class="n">T° max</th><th class="n">Humidité min – max</th><th class="n">Humidité moy.</th></tr></thead><tbody>
+    ${T.series.map(s => `<tr><td><span class="ligne" style="gap:8px">${pointT(C[s.id])}<b>${esc(s.nom)}</b></span></td><td class="doux">${esc(s.niveau)}</td><td class="n">${degT(s.rt?.min)}</td><td class="n"><b>${degT(s.rt?.moy)}</b></td><td class="n">${degT(s.rt?.max)}</td><td class="n">${s.rh ? pcT(s.rh.min) + ' – ' + pcT(s.rh.max) : '—'}</td><td class="n"><b>${pcT(s.rh?.moy)}</b></td></tr>`).join('')}
+    </tbody></table></div></section>`;
+  return h + ctrl + kpis + niveaux + courbe + tableau +
+    `<p class="doux petit">Capteurs Zigbee de chaque pièce, relevés par Home Assistant. Historique : moyennes, minimums et maximums ${T.pas === '5minute' ? 'par 5 minutes' : T.pas === 'hour' ? 'par heure' : T.pas === 'day' ? 'par jour' : 'par semaine'}. Touchez une pièce pour voir sa courbe et son calendrier. Calculé à ${esc(T.calcule)}.</p>`;
+}
+
+function vueTemperature(id, b) {
+  const [perTxt, mois] = (b || '').split('~'), per = perT(perTxt), m = /^\d{4}-\d{2}$/.test(mois || '') ? mois : '';
+  const R0 = enFond(`tpiece_${id}_${per}_${m}`, `/api/temperature?piece=${encodeURIComponent(id)}&periode=${per}${m ? '&mois=' + m : ''}`, 300000), R = R0 && !R0._ko ? R0 : null;
+  const p = S.etat?.pieces?.find(x => x.id === id);
+  const nom = R?.nom || p?.nom || 'Pièce';
+  const h = bandeau('bleu', 'Températures' + (R?.niveau ? ' · ' + R.niveau : ''), esc(nom), { retour: '#/temperatures/' + per,
+    droite: R && R.t_now != null ? `<span class="droite"><b>${degT(R.t_now)}</b>${R.h_now != null ? pcT(R.h_now) + ' d’humidité' : ''}</span>` : '' });
+  const base = k => `#/temperature/${encodeURIComponent(id)}/${k}${m ? '~' + m : ''}`;
+  const ext = S.tExt !== false;
+  const ctrl = `<div class="ctrl-energie"><div class="champ"><span>Période</span>${segT(PER_T, per, base)}</div>
+    <button type="button" class="bouton case-t" data-temp-ext aria-pressed="${ext}"><i></i>Comparer avec dehors</button></div>`;
+  if (!R0) return h + ctrl + '<section class="carte doux">Lecture de l’historique de la pièce…</section>';
+  if (!R) return h + ctrl + '<section class="carte doux">Historique indisponible pour le moment. Réessayez dans un instant.</section>';
+  const hs = humT(R.h_now), perLib = (PER_T.find(x => x[0] === per) || [])[1];
+  const kpi = (t, v, s1, s2) => `<div class="kpi"><span>${t}</span><b>${v}</b><em class="kpi-t">${s1}</em><small>${s2}</small></div>`;
+  const ch = p?.chauffage;
+  const radiateur = ch?.type === 'radiateur' ? `<a class="kpi lien-kpi" href="#/radiateur/${encodeURIComponent(id)}"><span>Radiateur de la pièce</span><b>${esc((ch.modes.find(x => x.valeur === ch.mode) || {}).libelle || '—')}</b><em class="kpi-t">${p.chauffage_conso?.w != null ? esc(p.chauffage_conso.w) + ' W en ce moment' : esc(ch.etat || '')}</em><small class="ligne" style="gap:2px;color:var(--bleu);font-weight:800">Détail du radiateur${ic('suite', 14, 'var(--bleu)', 2.6)}</small></a>`
+    : `<a class="kpi lien-kpi" href="#/piece/${encodeURIComponent(id)}"><span>Pièce</span><b style="font-size:22px">${esc(nom)}</b><em class="kpi-t">Lumières et chauffage</em><small class="ligne" style="gap:2px;color:var(--bleu);font-weight:800">Ouvrir la pièce${ic('suite', 14, 'var(--bleu)', 2.6)}</small></a>`;
+  const kpis = `<div class="kpis">${kpi('En ce moment', degT(R.t_now), `Humidité ${pcT(R.h_now)}${hs ? ' · ' + hs[0] : ''}`, R.ext_now != null ? 'Dehors : ' + degT(R.ext_now) : '')}
+    ${kpi('Température sur ' + perLib, degT(R.rt?.moy), 'en moyenne', R.rt ? `min ${degT(R.rt.min)} · max ${degT(R.rt.max)}` : '')}
+    ${kpi('Humidité sur ' + perLib, pcT(R.rh?.moy), 'en moyenne', R.rh ? `min ${pcT(R.rh.min)} · max ${pcT(R.rh.max)}` : '')}${radiateur}</div>`;
+  const hv = R.h.map(x => x[1]), hlo = Math.min(20, ...hv), hhi = Math.max(80, ...hv);
+  const lignes = [ext && R.ext.length ? { serie: R.ext, coul: EXT_T, nom: 'Dehors', epais: 1.8 } : null, R.h.length ? { serie: R.h, coul: '#1E5A8A', pointille: true, axeDroit: true, nom: 'Humidité' } : null,
+    { serie: R.t, coul: '#C8335F', epais: 2.6, nom: 'Température' }].filter(Boolean);
+  const courbe = `<section class="carte"><div class="ligne" style="justify-content:space-between;flex-wrap:wrap;align-items:flex-start"><div><h2 style="margin:0">Température et humidité</h2><div class="doux petit">${esc(R.lib)} · bande verte : humidité de confort 40–60 %</div></div>
+      <div class="legende"><span><i style="background:#C8335F;height:4px"></i>Température (°C, à gauche)</span>${R.h.length ? '<span><i style="background:repeating-linear-gradient(90deg,#1E5A8A 0 5px,transparent 5px 8px);height:3px"></i>Humidité (%, à droite)</span>' : ''}${ext && R.ext.length ? `<span><i style="background:${EXT_T};height:3px"></i>Dehors (°C)</span>` : ''}</div></div>
+      ${courbesT(lignes, R.axe, { droite: R.h.length ? { lo: Math.floor(hlo / 10) * 10, hi: Math.ceil(hhi / 10) * 10 } : null, hauteur: 260 })}</section>`;
+  const C = R.cal, lienM = k => `#/temperature/${encodeURIComponent(id)}/${per}~${k}`;
+  const cases = Array.from({ length: C.premier }, () => '<span></span>').concat(C.jours.map((j, i) => {
+    if (!j || j.tmin == null) return `<span class="jour-cal jour-t vide${C.aujourdhui === i + 1 ? ' auj' : ''}"><small>${i + 1}</small></span>`;
+    const g = Math.max(0, (j.tmin - 0) / 25 * 100), w = Math.max(4, (j.tmax - j.tmin) / 25 * 100);
+    return `<span class="jour-cal jour-t${C.aujourdhui === i + 1 ? ' auj' : ''}"><small>${i + 1}</small><b>${v1(j.tmin)} – ${v1(j.tmax)}°</b><span class="barre-j"><i style="left:${Math.min(96, g).toFixed(0)}%;width:${w.toFixed(0)}%"></i></span><small>${j.hmoy != null ? j.hmoy + ' %' : ''}</small></span>`;
+  })).join('');
+  const ex = (t, e, f) => e ? `<span>${t} : <b>le ${e.jour}, ${f(e.v)}</b></span>` : '';
+  const cal = `<section class="carte"><div class="ligne cal-nav"><a class="bouton" href="${lienM(C.prec)}" aria-label="Mois précédent">‹</a>
+      <div style="flex:1;text-align:center"><b>${esc(C.mois_lib)}</b><br><span class="doux petit">Température la plus basse et la plus haute du jour, humidité moyenne</span></div>
+      ${C.suiv ? `<a class="bouton" href="${lienM(C.suiv)}" aria-label="Mois suivant">›</a>` : '<span class="bouton" aria-hidden="true" style="visibility:hidden">›</span>'}</div>
+      <div class="cal"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span>${cases}</div>
+      <div class="ligne petit" style="flex-wrap:wrap;gap:6px 18px;margin-top:10px">${ex('Le plus froid', C.froid, degT)}${ex('Le plus chaud', C.chaud, degT)}${ex('Humidité la plus haute', C.humide, pcT)}</div>
+      <p class="doux petit" style="margin:6px 0 0">Barre : écart entre le minimum et le maximum du jour, sur une échelle de 0 à 25 °C.</p></section>`;
+  return h + ctrl + kpis + courbe + cal;
+}
+// Commandes de l'écran Températures (sans aller-retour avec la maison)
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-temp-mes],[data-temp-vis],[data-temp-tout],[data-temp-ext]');
+  if (!t) return;
+  if (t.dataset.tempMes) S.tMes = t.dataset.tempMes;
+  else if (t.dataset.tempVis) { S.tVis = S.tVis || {}; S.tVis[t.dataset.tempVis] = !S.tVis[t.dataset.tempVis]; }
+  else if (t.dataset.tempTout) Object.keys(S.tVis || {}).forEach(k => { S.tVis[k] = t.dataset.tempTout === '1' || k === 'exterieur'; });
+  else if (t.hasAttribute('data-temp-ext')) S.tExt = S.tExt === false;
+  rendre(false, true);
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.matches && t.matches('input[data-temp-fin]') && t.value) location.hash = `#/temperatures/${t.dataset.tempFin}/${t.value}`;
 });
 
 // ------------------------------------------------------------------ météo

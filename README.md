@@ -4,7 +4,8 @@
 Portail voyageurs pour tablette murale et smartphone, sur le réseau local :
 pièces à jour (température, humidité, chauffage, lumières, portes), scènes Hue,
 lampe par lampe, chauffage de toute la maison (menu Fil pilote), picto (i) vers le guide dans chaque section des pièces,
-météo, guide, état des prises en lecture seule. Les entités suivent
+météo, guide, état des prises en lecture seule, énergie (Linky) et, depuis la 0.10,
+températures et humidités de toutes les pièces avec historique (statistiques de Home Assistant, sans InfluxDB). Les entités suivent
 documentation/reference-portail-entites.md (projet Claude).
 
 - Portail : `http://<ip-ha>:8099`

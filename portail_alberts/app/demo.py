@@ -134,12 +134,16 @@ def service(E, dom, nom, data):
 
 
 def stats(ids, debut, fin, periode, types):
-    pas = {"5minute": timedelta(minutes=5), "hour": timedelta(hours=1), "day": timedelta(days=1), "month": timedelta(days=30)}[periode]
+    pas = {"5minute": timedelta(minutes=5), "hour": timedelta(hours=1), "day": timedelta(days=1), "week": timedelta(days=7), "month": timedelta(days=30)}[periode]
     out = {}
     for n, eid in enumerate(ids):
         rnd = random.Random(eid)
         rows, t = [], debut
         while t < fin:
+            if "min" in types and ("temperature" in eid or "humid" in eid):
+                rows.append(_mesure(eid, t, pas))
+                t += pas
+                continue
             nuit = t.hour >= 23 or t.hour < 6 or (t.hour == 22 and t.minute >= 30) or (t.hour == 6 and t.minute < 30)
             if "mean" in types and "deshumidificateur" in eid:
                 rows.append({"start": t.timestamp() * 1000, "mean": (176 + rnd.random() * 10) if nuit else 0})
@@ -166,6 +170,32 @@ def stats(ids, debut, fin, periode, types):
             t += pas
         out[eid] = rows
     return out
+
+
+def _valeur(eid, t):
+    """Température ou humidité simulée : cycle du jour, saison, séjour du 29/11 au 5/12 (chauffage)."""
+    k = sum(map(ord, eid)) % 97 / 10
+    j = t.timestamp() / 86400
+    jour = math.sin(2 * math.pi * ((t.hour + t.minute / 60 - 9) / 24))
+    saison = math.cos(2 * math.pi * (t.timetuple().tm_yday - 200) / 365)
+    sejour = 1 if datetime(2026, 11, 29, tzinfo=t.tzinfo) <= t < datetime(2026, 12, 6, tzinfo=t.tzinfo) else 0
+    bruit = 0.35 * math.sin(j * 53.1 + k) + 0.25 * math.sin(j * 117.7 + 2 * k)
+    dehors = "exterieur" in eid
+    if "temperature" in eid:
+        if dehors:
+            return 6 + 9 * saison + 4 * jour + 2 * bruit
+        return 13 + k / 5 + 4 * saison + 0.6 * jour + 6 * sejour + 0.6 * bruit
+    humide = "sdbcave" in eid or "douche" in eid
+    if dehors:
+        return max(20, min(98, 70 - 12 * jour + 5 * bruit))
+    return max(20, min(95, 42 + k * 2 + (12 if humide else 0) + 4 * math.sin(j * 0.9 + k) - 6 * sejour + 2 * bruit))
+
+
+def _mesure(eid, t, pas):
+    n = max(1, min(24, int(pas.total_seconds() // 3600) or 1))
+    vals = [_valeur(eid, t + pas * i / n) for i in range(n)]
+    ecart = 0.2 if pas <= timedelta(hours=1) else 1.2
+    return {"start": t.timestamp() * 1000, "mean": sum(vals) / n, "min": min(vals) - ecart, "max": max(vals) + ecart}
 
 
 def previsions():
