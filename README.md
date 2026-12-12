@@ -1,15 +1,32 @@
 # Applications Home Assistant - Les Alberts
 
-## Portail Les Alberts (0.4)
-Portail voyageurs pour tablette murale et smartphone, sur le réseau local :
-pièces à jour (température, humidité, chauffage, lumières, portes), scènes Hue,
-lampe par lampe, chauffage de toute la maison (menu Fil pilote), picto (i) vers le guide dans chaque section des pièces,
-météo, guide, état des prises en lecture seule, énergie (Linky) et, depuis la 0.10,
-températures et humidités de toutes les pièces avec historique (statistiques de Home Assistant, sans InfluxDB). Les entités suivent
-documentation/reference-portail-entites.md (projet Claude).
+## Portail Les Alberts (0.10.0)
+Portail voyageurs pour tablette murale et smartphone, sur le réseau local uniquement.
 
+Fonctions :
+- **Pièces** : température, humidité, chauffage, lumières, portes ; scènes Hue et
+  pilotage lampe par lampe ; picto (i) vers la section du guide correspondante.
+- **Chauffage de la maison** : toutes les pièces d'un coup (menu Fil pilote) ;
+  détail par radiateur (puissance, humidité, consommation par mois).
+- **Températures** (0.10) : températures et humidités de toutes les pièces avec
+  historique, à partir des statistiques de Home Assistant (sans InfluxDB).
+- **Énergie** : consommation Linky (Enedis) et chauffage électrique, en kWh et en € estimés.
+- **Météo**, **guide** de la maison, **état des prises** (lecture seule).
+
+Les entités suivent `documentation/reference-portail-entites.md` (projet Claude).
+
+Adresses (remplacer `<ip-ha>` par l'IP du Pi Home Assistant actif, ou par son alias local s'il est défini sur la box) :
 - Portail : `http://<ip-ha>:8099`
 - Diagnostic : `http://<ip-ha>:8099/sante`
+
+### Options de l'application
+| Option | Rôle | Défaut |
+|---|---|---|
+| `guide_depot` | dépôt Git privé du guide (voir plus bas) | vide |
+| `guide_branche` | branche du dépôt du guide | `main` |
+| `guide_heure` | heure de la mise à jour nocturne du guide (0-23) | `4` |
+| `linky_statistique` | statistique Linky à utiliser ; vide = détection automatique | vide |
+| `prix_kwh` | prix du kWh pour les estimations en € | `0.237` |
 
 ### Installer (une seule fois)
 HA > Paramètres > Applications > Boutique > ⋮ > Dépôts > ajouter
@@ -17,7 +34,8 @@ HA > Paramètres > Applications > Boutique > ⋮ > Dépôts > ajouter
 
 ### Mettre à jour
 1. Modifier le code dans `portail_alberts/`, incrémenter `version` dans
-   `portail_alberts/config.yaml` ET `VERSION` dans `app/app.py`.
+   `portail_alberts/config.yaml` ET `VERSION` dans `app/app.py`
+   (et le numéro dans le titre de ce README).
 2. `git commit` + `git push`.
 3. HA : Terminal `ha store reload`, puis Applications > Portail Les Alberts > Mettre à jour.
 
