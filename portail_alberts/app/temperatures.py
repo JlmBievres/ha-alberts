@@ -272,3 +272,19 @@ def piece(CFG, pid, periode=None, mois=None):
                     "prec": f"{prec:%Y-%m}", "suiv": None if not passe else f"{finm:%Y-%m}", "aujourdhui": now.day if not passe else None,
                     "froid": extreme("tmin", min), "chaud": extreme("tmax", max), "humide": extreme("hmoy", max)},
             "calcule": now.strftime("%H:%M")}
+
+
+def resume(CFG, pid):
+    """Carte « Températures » d'une page de pièce : en ce moment, et les 7 derniers jours
+    (moyenne, min, max, courbe). Réutilise l'historique 7 jours de l'écran Températures (même cache)."""
+    pieces, ext = capteurs(CFG)
+    c = next((x for x in pieces if x["id"] == pid), None)
+    if not c:
+        return None
+    H = historique(CFG, "7j")
+    s = next((x for x in H["series"] if x["id"] == pid), None) or {"t": [], "rt": None, "rh": None}
+    t = s["t"]
+    if len(t) > 84:                                   # une valeur toutes les 2 heures suffit pour la petite courbe
+        t = [t[round(i * (len(t) - 1) / 83)] for i in range(84)]
+    return {"id": pid, "nom": c["nom"], "t": [[p[0], p[1]] for p in t], "rt": s["rt"], "rh": s["rh"], "axe": H["axe"],
+            **_actuel(c), "ext_now": maison.num(ext["t"]) if ext and ext.get("t") else None, "calcule": H["calcule"]}

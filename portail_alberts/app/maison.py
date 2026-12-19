@@ -337,6 +337,7 @@ def analyser(CFG):
         d = {"id": p["id"], "nom": p["nom"], "type": p.get("type", "sans_chauffage"),
              "t": fmt(t), "h": None if h is None else f"{h:.0f} %", "humide": h is not None and h > S["humidite_max"],
              "conseils": p.get("conseils") or [],
+             "historique_t": bool((p.get("temperature") or p.get("humidite")) and not p.get("masquer_temperatures")),
              "guide": dict(GUIDE_DEFAUT.get(p.get("type"), {}), **(p.get("guide") or {}))}
         c = p.get("convecteur")
         if c:

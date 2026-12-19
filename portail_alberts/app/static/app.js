@@ -89,7 +89,7 @@ function enFond(cle, url, duree) {
   if ((v && Date.now() - v._t < duree) || S['_' + cle]) return v;
   S['_' + cle] = true;
   api(url).then(d => { d._t = Date.now(); S[cle] = d; }, () => { if (!S[cle]) S[cle] = { _t: Date.now(), _ko: true }; })
-    .finally(() => { delete S['_' + cle]; const r = route().r; if (['radiateur', 'appareil'].includes(r)) rendre(false); else if (['temperatures', 'temperature'].includes(r)) rendre(false, true); });
+    .finally(() => { delete S['_' + cle]; const r = route().r; if (['radiateur', 'appareil', 'piece'].includes(r)) rendre(false); else if (['temperatures', 'temperature'].includes(r)) rendre(false, true); });
   return v;
 }
 const urlRad = (id, mois, app) => `/api/radiateur?piece=${encodeURIComponent(id)}${mois ? '&mois=' + mois : ''}${app ? '&appareil=' + encodeURIComponent(app) : ''}`;
@@ -301,12 +301,16 @@ function cartePiece(p) {
 function vuePiece(id) {
   const p = S.etat.pieces.find(x => x.id === id);
   if (!p) return bandeau('bleu', 'Pièce', 'Pièce inconnue', { retour: '#/' });
-  const droite = p.t ? `<span class="droite"><b>${esc(p.t)} °C</b>${p.h ? esc(p.h) + ' d’humidité' : ''}</span>` : '';
+  const lienT = `#/temperature/${encodeURIComponent(p.id)}/7j`;
+  const droite = !p.t ? '' : p.historique_t
+    ? `<a class="droite lien-t" href="${lienT}" aria-label="${esc(p.t)} °C${p.h ? ', ' + esc(p.h) + ' d’humidité' : ''} : historique des températures"><b>${esc(p.t)} °C</b>${p.h ? esc(p.h) + ' d’humidité' : ''}<small>Historique ${ic('suite', 12, 'currentColor', 3)}</small></a>`
+    : `<span class="droite"><b>${esc(p.t)} °C</b>${p.h ? esc(p.h) + ' d’humidité' : ''}</span>`;
   const col = [];
   if (p.humide && p.ventilation) col.push(`<div class="important" style="border-left:6px solid var(--warn)"><b>Pièce humide (${esc(p.h)}).</b> Lancez la ventilation et laissez la porte ouverte.</div>`);
   if (p.chauffage?.type === 'poele') col.push(cartePoele(p));
   if (p.chauffage?.type === 'radiateur') col.push(carteRadiateur(p));
   if (p.chauffage?.type === 'non_pilote') col.push(carteInfo('chauffage', '#3A6EA5', 'Radiateur pas encore piloté', 'Réglez-le directement sur son boîtier.', p.guide.chauffage));
+  if (p.historique_t) col.push(carteTemperatures(p, lienT));
   if (p.ventilation) col.push(carteVentilation(p));
   if (p.porte) col.push(cartePorte(p));
   p.infos.filter(i => i.conso).forEach(i => col.push(carteAppareil(p, i)));
@@ -318,6 +322,31 @@ function vuePiece(id) {
     `<div class="grille" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start" id="g-piece">
      <div class="col">${gauche}</div><div class="col">${col.join('')}</div></div>
      <style>@media (max-width:899px){#g-piece{grid-template-columns:minmax(0,1fr)!important}}</style>`;
+}
+// Températures de la pièce : en ce moment, 7 derniers jours (moyenne, min, max, courbe), lien vers le détail
+function carteTemperatures(p, lien) {
+  const R0 = enFond(`tres_${p.id}`, `/api/temperature_resume?piece=${encodeURIComponent(p.id)}`, 600000), R = R0 && !R0._ko ? R0 : null;
+  const lu = x => x == null ? null : parseFloat(String(x).replace(',', '.'));
+  const tNow = R?.t_now ?? lu(p.t), hNow = R?.h_now ?? lu(p.h), hs = humT(hNow);
+  const attente = !R0 ? 'Lecture…' : 'Indisponible';
+  const bloc = (titre, val, s1, s2) => `<div class="kpi"><span>${titre}</span><b>${val}</b>${s1 ? `<em class="kpi-t">${s1}</em>` : ''}${s2 ? `<small>${s2}</small>` : ''}</div>`;
+  const blocs = [bloc('En ce moment', degT(tNow), hNow != null ? `${pcT(hNow)}${hs ? ` ${pointT(hs[1])}${hs[0].toLowerCase()}` : ''}` : '', R?.ext_now != null ? 'Dehors : ' + degT(R.ext_now) : ''),
+    bloc('T° sur 7 jours', R?.rt ? degT(R.rt.moy) : attente, R?.rt ? 'en moyenne' : '', R?.rt ? `${v1(R.rt.min)} à ${v1(R.rt.max)} °C` : '')];
+  if (hNow != null || R?.rh) blocs.push(bloc('Humidité 7 jours', R?.rh ? pcT(R.rh.moy) : attente, R?.rh ? 'en moyenne' : '', R?.rh ? `${Math.round(R.rh.min)} à ${Math.round(R.rh.max)} %` : ''));
+  return `<section class="carte carte-t"><div class="ligne">${ic('chauffage', 24, 'var(--bleu)', 2.2)}<h2 style="flex:1;margin:0">Températures</h2></div>
+    <div class="kpis kpis-t">${blocs.join('')}</div>
+    ${R && R.t.length > 1 ? courbe7j(R) : !R0 ? '<p class="doux petit" style="margin:10px 0 0">Lecture de l’historique…</p>' : ''}
+    <a class="bouton bleu bouton-t" href="${lien}">Historique des températures ${ic('suite', 18, 'currentColor', 2.6)}</a></section>`;
+}
+function courbe7j(R) {
+  const W = 460, H = 80, v = R.t.map(x => x[1]), lo = Math.min(...v), hi = Math.max(...v), sp = (hi - lo) || 1;
+  const pt = x => [(6 + x[0] * (W - 12)).toFixed(1), (8 + (hi - x[1]) / sp * (H - 16)).toFixed(1)];
+  const d = R.t.map((x, i) => (i ? 'L' : 'M') + pt(x).join(' ')).join(' '), [xf, yf] = pt(R.t[R.t.length - 1]);
+  const lab = `Température sur 7 jours, de ${degT(lo)} à ${degT(hi)}`;
+  return `<figure class="courbe-7j"><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${lab}" preserveAspectRatio="none">
+      <path d="${d} L${xf} ${H} L${pt(R.t[0])[0]} ${H} Z" fill="var(--bleu-tint)"/><path d="${d}" fill="none" stroke="var(--bleu)" stroke-width="2.4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>
+    <span class="dernier-t" style="left:${(xf / W * 100).toFixed(1)}%;top:${(yf / H * 100).toFixed(1)}%"></span>
+    <div class="axe-7j" aria-hidden="true">${(R.axe || []).map(a => `<span style="left:${(a.x * 100).toFixed(1)}%">${esc(String(a.lab).split(' ')[0])}</span>`).join('')}</div></figure>`;
 }
 const SUR = { convecteur: 'Pièce', poele: 'Pièce · avec poêle', sans_chauffage: 'Pièce · sans chauffage', non_pilote: 'Chambre', passage: 'Passage · éclairage automatique' };
 // Appareil mesuré (déshumidificateur) : état, puissance, 24 h, lien vers le détail

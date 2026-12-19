@@ -1,11 +1,13 @@
 # Applications Home Assistant - Les Alberts
 
-## Portail Les Alberts (0.10.0)
+## Portail Les Alberts (0.11.0)
 Portail voyageurs pour tablette murale et smartphone, sur le réseau local uniquement.
 
 Fonctions :
 - **Pièces** : température, humidité, chauffage, lumières, portes ; scènes Hue et
-  pilotage lampe par lampe ; picto (i) vers la section du guide correspondante.
+  pilotage lampe par lampe ; picto (i) vers la section du guide correspondante ;
+  carte Températures (en ce moment, 7 derniers jours, petite courbe) avec lien
+  vers l'historique de la pièce (0.11).
 - **Chauffage de la maison** : toutes les pièces d'un coup (menu Fil pilote) ;
   détail par radiateur (puissance, humidité, consommation par mois).
 - **Températures** (0.10) : températures et humidités de toutes les pièces avec

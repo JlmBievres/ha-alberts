@@ -20,7 +20,7 @@ import maison
 import energie
 import temperatures
 
-VERSION = "0.10.0"
+VERSION = "0.11.0"
 ICI = Path(__file__).parent
 STATIC = ICI / "static"
 maison.DEMO = os.environ.get("DEMO") == "1"
@@ -118,6 +118,9 @@ class Handler(BaseHTTPRequestHandler):
         if chemin == "/api/temperature":
             _etats_frais()
             return self._json_calcul(lambda: temperatures.piece(CFG, q.get("piece", ""), q.get("periode"), q.get("mois")))
+        if chemin == "/api/temperature_resume":
+            _etats_frais()
+            return self._json_calcul(lambda: temperatures.resume(CFG, q.get("piece", "")))
         if chemin == "/api/guide":
             return self._json_calcul(guide.charger)
         if chemin == "/sante":

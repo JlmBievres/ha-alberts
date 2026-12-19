@@ -520,3 +520,21 @@ a.tuile-t:hover{border-color:var(--bleu)}
 .barre-j{display:block;position:relative;height:5px;border-radius:3px;background:var(--trait2);overflow:hidden}
 .barre-j i{position:absolute;top:0;bottom:0;border-radius:3px;background:#C8335F}
 @media (max-width:899px){.jour-t b{font-size:10px}.jour-t{padding:3px}.ctrl-energie .champ{flex-basis:100%}.segment-t{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}.segment-t a,.segment-t button{padding:0 6px;font-size:14px}}
+
+/* 0.11.0 : carte Températures des pièces et lien du bandeau */
+.bandeau a.droite{color:inherit;text-decoration:none;border-radius:10px;padding:6px 12px;background:rgba(8,32,45,.32);position:relative;z-index:1}
+.bandeau a.droite small{display:flex;justify-content:flex-end;align-items:center;gap:2px;font-size:13px;font-weight:800;text-decoration:underline;margin-top:2px}
+.bandeau a.droite:hover{background:rgba(8,32,45,.45)}
+.carte-t{border-top:5px solid var(--bleu)}
+.kpis-t{grid-template-columns:repeat(auto-fit,minmax(118px,1fr));margin-top:12px;gap:8px}
+.kpis-t .kpi{background:var(--bleu-tint);border:none;border-radius:10px;padding:10px 12px}
+.kpis-t .kpi b{font-size:24px}
+.kpis-t .kpi span{font-weight:700;font-size:13px}
+.kpis-t .kpi em.kpi-t{font-style:normal;font-size:13px;font-weight:700;color:var(--bleu-ink);display:flex;align-items:center;gap:5px}
+.kpis-t .kpi small{font-size:13px;color:var(--doux)}
+.courbe-7j{position:relative;margin:14px 0 0;padding-bottom:20px}
+.courbe-7j svg{display:block;height:80px}
+.dernier-t{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--bleu);border:2px solid #fff;box-sizing:content-box;transform:translate(-1px,-1px)}
+.axe-7j{position:absolute;left:0;right:0;bottom:0;height:18px;font-size:12px;color:var(--doux)}
+.axe-7j span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.bouton-t{display:flex;justify-content:center;align-items:center;gap:6px;margin-top:12px;width:100%;box-sizing:border-box}
