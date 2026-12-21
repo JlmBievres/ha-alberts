@@ -538,3 +538,6 @@ a.tuile-t:hover{border-color:var(--bleu)}
 .axe-7j{position:absolute;left:0;right:0;bottom:0;height:18px;font-size:12px;color:var(--doux)}
 .axe-7j span{position:absolute;transform:translateX(-50%);white-space:nowrap}
 .bouton-t{display:flex;justify-content:center;align-items:center;gap:6px;margin-top:12px;width:100%;box-sizing:border-box}
+
+/* 0.12.1 : accueil, le texte passe à la ligne au lieu d'écraser les boutons de mode */
+@media (min-width:1181px){.chauffage-maison .titre{flex:0 1 270px}.chauffage-maison .segment.bmodes{flex:1 1 0}}

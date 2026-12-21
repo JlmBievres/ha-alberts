@@ -429,7 +429,10 @@ def analyser(CFG):
     if ext is None:
         ext = attr(M.get("entite"), "temperature")
     MC = CFG.get("maison_chauffage") or {}
-    menu = etat(MC.get("menu"))
+    # Mode affiché sur l'accueil : l'état réel des radiateurs (pas le menu, qui garde le dernier choix global).
+    # Un radiateur qui ne répond pas est ignoré ; réglages différents -> aucun mode coché.
+    reels = {p["chauffage"]["mode"] for p in pieces if (p.get("chauffage") or {}).get("type") == "radiateur" and p["chauffage"]["dispo"]}
+    commun = next((o for o, v in (MC.get("options") or {}).items() if reels == {v}), None)
     hext, gel = num(M.get("humidite_exterieure")), num(M.get("risque_gel"))
     vs = CFG.get("veille_si_coupee")
     return {"pieces": pieces,
@@ -439,7 +442,8 @@ def analyser(CFG):
             "veille": bool(vs) and etat(vs) != "on",
             "modes_sous": {k: v.get("sous", "") for k, v in (CFG.get("modes") or {}).items()},
             "maison_chauffage": {"options": list((MC.get("options") or {}).keys()), "valeurs": list((MC.get("options") or {}).values()),
-                                 "mode": None if menu in INDISPO else menu} if MC else None,
+                                 "libelles": [CFG["modes"].get(v, {}).get("libelle", k) for k, v in (MC.get("options") or {}).items()],
+                                 "mode": commun, "mixte": len(reels) > 1} if MC else None,
             "exterieur": {"t": fmt(ext) if isinstance(ext, (int, float)) else None, "h": None if hext is None else f"{hext:.0f} %",
                           "gel": None if gel is None else round(gel),
                           "condition": CONDITIONS.get(etat(M.get("entite")), etat(M.get("entite"))), "lieu": M.get("lieu", "")}}

@@ -219,8 +219,8 @@ function chauffageMaison() {
   const M = S.etat.maison_chauffage;
   if (!M) return '';
   const nr = S.etat.pieces.filter(p => p.chauffage?.type === 'radiateur').length;
-  return `<section class="chauffage-maison"><div class="titre"><b>Chauffage de toute la maison</b><span>${nr > 1 ? `Les ${nr} radiateurs` : 'Le radiateur'}. Touchez un mode pour l’appliquer</span></div>${aide('radiateurs-portail')}
-    <div class="segment bmodes">${M.options.map((o, k) => boutonMode((M.valeurs || [])[k], o === M.mode, o === 'Eco' ? 'Éco' : o.replace(/ -(\d)/, ' −$1'), (S.etat.modes_sous || {})[(M.valeurs || [])[k]], { type: 'maison_mode', valeur: o })).join('')}</div></section>`;
+  return `<section class="chauffage-maison"><div class="titre"><b>Chauffage de toute la maison</b><span>${nr > 1 ? `Les ${nr} radiateurs` : 'Le radiateur'}${M.mixte ? ' : <strong>réglages différents selon les pièces</strong>' : ''}. Touchez un mode pour l’appliquer${M.mixte ? ' partout' : ''}</span></div>${aide('radiateurs-portail')}
+    <div class="segment bmodes">${M.options.map((o, k) => boutonMode((M.valeurs || [])[k], o === M.mode, (M.libelles || [])[k] || o, (S.etat.modes_sous || {})[(M.valeurs || [])[k]], { type: 'maison_mode', valeur: o })).join('')}</div></section>`;
 }
 function accueil() {
   const E = S.etat, x = E.exterieur;
