@@ -255,7 +255,7 @@ function etatMaison() {
     H ? (H.tot ? `dont chauffage ${H.ch || '0'} kWh` : 'radiateurs seuls') : 'Calcul en cours', false).replace(`color:#A3376F">`, `color:#6A2950">`));
   return t.length ? `<section class="etat-maison" aria-label="État de la maison">${t.join('')}</section>` : '';
 }
-const DIAG = { chauffe: ['#FDE8D7', '#8A3E0E'], ok: ['#E4F1EA', '#2F6B4F'], panne: ['#B4561A', '#FFFFFF'], eco: ['#EEF1F3', '#3E4C56'],
+const DIAG = { chauffe: ['#FDE8D7', '#8A3E0E'], ok: ['#E4F1EA', '#2F6B4F'], eco: ['#EEF1F3', '#3E4C56'],
   horsgel: ['#F1F5FA', '#234A75'], arret: ['#EEF1F3', '#56656F'], ko: ['#B4561A', '#FFFFFF'] };
 const pastille = (t, [f, c]) => `<span class="pastille" style="background:${f};color:${c}">${esc(t)}</span>`;
 function ligneChauffage(p) {
@@ -263,7 +263,7 @@ function ligneChauffage(p) {
   if (!c) return p.t ? `<span class="ligne-ch" style="color:#8A97A1">${ic('chauffage', 16, '#8A97A1')}Pas de chauffage</span>` : '';
   if (c.type === 'poele') return `<span class="ligne-ch">${ic('flamme', 16, '#7A4E24')}<b>Poêle</b>${pastille(c.libelle, c.etat === 'on' ? DIAG.chauffe : DIAG.arret)}</span>`;
   if (c.type === 'non_pilote') return `<span class="ligne-ch">${ic('chauffage', 16, '#3A6EA5')}<b>Radiateur</b>${pastille('Non piloté', DIAG.horsgel)}</span>`;
-  const court = { chauffe: 'Chauffe', ok: c.libelle, panne: 'Ne chauffe pas', eco: 'Éco', horsgel: 'Hors-gel', arret: 'Arrêt', ko: 'Ne répond pas' }[c.diag];
+  const court = { chauffe: 'Chauffe', ok: c.libelle, eco: 'Éco', horsgel: 'Hors-gel', arret: 'Arrêt', ko: 'Ne répond pas' }[c.diag];
   return `<span class="ligne-ch">${ic('chauffage', 16, '#3A6EA5')}<b>Radiateur</b>${pastille(court, DIAG[c.diag] || DIAG.arret)}</span>${ligneConso(p)}`;
 }
 function ligneConso(p) {
@@ -402,7 +402,6 @@ function carteRadiateur(p) {
   const c = p.chauffage;
   if (!c.dispo) return `<section class="carte radiateur"><h2 class="avec-aide">Chauffage${aide(p.guide.chauffage)}</h2><p class="etat-ko">Le radiateur ne répond pas. Vérifiez qu’il est sous tension.</p></section>`;
   return `<section class="carte radiateur"><div class="ligne" style="flex-wrap:wrap"><h2 style="flex:1;margin:0">Chauffage</h2>${pastille(c.etat, DIAG[c.diag] || DIAG.arret).replace('class="pastille"', 'class="pastille grande"')}${aide(p.guide.chauffage)}</div>
-    ${c.panne ? `<div class="important" style="margin-top:10px"><b>La pièce reste froide.</b> Vérifiez que le radiateur est en mode piloté (pictogramme maison) et que sa consigne est assez haute. Touchez ⓘ pour la marche à suivre.</div>` : ''}
     ${modesRadiateur(p)}
     ${c.aide ? `<p class="explic">${esc(c.aide)}</p>` : ''}${blocConso(p)}</section>`;
 }
@@ -485,8 +484,7 @@ async function vueRadiateur(id, mois) {
   const modeLib = (c.modes.find(m => m.valeur === c.mode) || {}).libelle || '—';
   const cst = [['Température de la pièce', p.t ? p.t + ' °C' : '—'], ['Humidité', p.h || '—'], ['Mode', modeLib], ['État', etatTxt],
     ['Puissance en ce moment', k.w != null ? k.w + ' W' : '—'], ['Consommation sur 24 h', k.kwh24 != null ? k.kwh24 + ' kWh' : '—'], ['Modèle', R?.modele || '—']];
-  const gauche = `<section class="carte"><h2>Constantes</h2>${cst.map(([l, v]) => `<div class="ligne-cst"><span class="doux">${l}</span><b>${esc(v)}</b></div>`).join('')}
-      ${c.panne ? `<div class="important" style="margin-top:10px"><b>La pièce reste froide.</b> Vérifiez que le radiateur est en mode piloté (pictogramme maison) et que sa consigne est assez haute.</div>` : ''}</section>
+  const gauche = `<section class="carte"><h2>Constantes</h2>${cst.map(([l, v]) => `<div class="ligne-cst"><span class="doux">${l}</span><b>${esc(v)}</b></div>`).join('')}</section>
     <section class="carte radiateur"><div class="ligne"><h2 style="flex:1;margin:0">Mode de fonctionnement</h2>${aide(p.guide.chauffage)}</div>${modesRadiateur(p)}
       ${c.aide ? `<p class="explic">${esc(c.aide)}</p>` : ''}
       <div class="rappel-pilote"><b>Mode piloté :</b> sur le radiateur, le petit carré noir doit être sous le pictogramme maison, sinon le portail ne commande rien. Touchez ⓘ pour la marche à suivre.</div></section>`;

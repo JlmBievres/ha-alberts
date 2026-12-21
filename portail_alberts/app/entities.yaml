@@ -15,7 +15,6 @@ version: 4
 seuils:
   humidite_max: 70          # % : humidité affichée en orange
   temp_froide: 12           # °C : température affichée en bleu
-  temp_chauffe_attendue: 16 # °C : en Confort sous ce seuil sans consommer = « ne chauffe pas »
   puissance_min_chauffe: 10 # W
 
 # Modes des radiateurs (valeurs du select fil pilote -> libellé, sous-titre, explication)

@@ -348,10 +348,8 @@ def analyser(CFG):
                 diag, txt = "ko", "Ne répond pas"
             elif chauffe:
                 diag, txt = "chauffe", f"Chauffe en ce moment, {fmt(w, 0)} W"
-            elif mode in CFG["modes_chauffe"] and t is not None and t < S["temp_chauffe_attendue"]:
-                diag, txt = "panne", "Ne chauffe pas"
             elif mode in CFG["modes_chauffe"]:
-                diag, txt = "ok", "À température"
+                diag, txt = "ok", "Au repos"
             elif mode == "Eco":
                 diag, txt = "eco", "En économie"
             elif mode == "FrostProtection":
@@ -363,7 +361,7 @@ def analyser(CFG):
                                     "kwh24": None if k24 is None else fmt(k24, 1 if k24 < 10 else 0)}
             d["chauffage"] = {"type": "radiateur", "mode": mode, "dispo": mode not in INDISPO, "diag": diag, "etat": txt,
                               "libelle": modes.get(mode, {}).get("libelle", "Autre réglage" if mode not in INDISPO else "Ne répond pas"),
-                              "panne": diag == "panne", "aide": modes.get(mode, {}).get("aide", ""),
+                              "aide": modes.get(mode, {}).get("aide", ""),
                               "modes": [{"valeur": k, "libelle": v["libelle"], "sous": v.get("sous", ""), "icone": v.get("icone", "")}
                                         for k, v in modes.items() if k in options]}
         elif p.get("type") == "poele":
