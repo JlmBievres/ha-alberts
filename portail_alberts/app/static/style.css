@@ -541,3 +541,18 @@ a.tuile-t:hover{border-color:var(--bleu)}
 
 /* 0.12.1 : accueil, le texte passe à la ligne au lieu d'écraser les boutons de mode */
 @media (min-width:1181px){.chauffage-maison .titre{flex:0 1 270px}.chauffage-maison .segment.bmodes{flex:1 1 0}}
+
+/* 0.13.0 : accueil, bloc consigne + état du radiateur */
+.bloc-ch{display:block;border:1px solid #D3DCE3;border-radius:10px;overflow:hidden;background:#fff;margin:3px 0 1px}
+.bloc-ch svg{flex:0 0 auto}
+.bloc-ch .consigne{display:flex;align-items:center;gap:7px;padding:7px 9px 7px 7px}
+.bloc-ch .consigne>span{display:flex;flex-direction:column;line-height:1.2;min-width:0}
+.bloc-ch small{font-size:11px;color:var(--doux)}
+.bloc-ch b{font-size:13px;font-weight:800}
+.bloc-ch .etat-ch{display:flex;align-items:center;gap:6px;padding:6px 9px;font-size:13px;font-weight:700;background:#EEF1F3;color:#3E4C56}
+.bloc-ch .etat-ch b{flex:1;min-width:0}
+.bloc-ch .etat-ch>span{white-space:nowrap}
+.bloc-ch .etat-ch.chauffe{background:#FDE8D7;color:#8A3E0E}
+.bloc-ch .etat-ch.chauffe svg{fill:#F08A3C}
+.bloc-ch .etat-ch.ko{background:#A64B12;color:#fff}
+@media (max-width:899px){.bloc-ch .etat-ch{padding:6px 7px;gap:4px;font-size:12.5px}.bloc-ch .etat-ch b{font-size:12.5px}}

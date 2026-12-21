@@ -49,6 +49,8 @@ const P = {
   thermoMoins: 'M9 14.5V5a2.5 2.5 0 0 1 5 0v9.5a4.5 4.5 0 1 1-5 0zM17.5 8h4.5',
   marche: 'M12 3v8M7 6.5a7.5 7.5 0 1 0 10 0',
   suite: 'M9 6l6 6-6 6',
+  pause: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM10 9v6M14 9v6',
+  feu: 'M12 3c.8 3.2 5 5.4 5 10.2A5 5 0 0 1 7 13.2c0-2 1-3.2 2-4.2.2 1.5 1 2.3 1.8 2.5C11.4 8.8 10.8 6 12 3z',
   info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8h.01',
 };
 const ic = (n, t = 22, c = 'currentColor', w = 2) =>
@@ -263,13 +265,21 @@ function ligneChauffage(p) {
   if (!c) return p.t ? `<span class="ligne-ch" style="color:#8A97A1">${ic('chauffage', 16, '#8A97A1')}Pas de chauffage</span>` : '';
   if (c.type === 'poele') return `<span class="ligne-ch">${ic('flamme', 16, '#7A4E24')}<b>Poêle</b>${pastille(c.libelle, c.etat === 'on' ? DIAG.chauffe : DIAG.arret)}</span>`;
   if (c.type === 'non_pilote') return `<span class="ligne-ch">${ic('chauffage', 16, '#3A6EA5')}<b>Radiateur</b>${pastille('Non piloté', DIAG.horsgel)}</span>`;
-  const court = { chauffe: 'Chauffe', ok: c.libelle, eco: 'Éco', horsgel: 'Hors-gel', arret: 'Arrêt', ko: 'Ne répond pas' }[c.diag];
-  return `<span class="ligne-ch">${ic('chauffage', 16, '#3A6EA5')}<b>Radiateur</b>${pastille(court, DIAG[c.diag] || DIAG.arret)}</span>${ligneConso(p)}`;
+  return blocChauffage(p) + ligneConso(p);
+}
+// Carte de l'accueil : consigne (mode choisi) puis état réel du radiateur, avec pictogrammes.
+// La température visée n'est pas affichée : le fil pilote ne transmet pas la consigne réglée sur le radiateur.
+const ETAT_CHAUF = { chauffe: ['feu', 'Chauffe'], arret: ['marche', 'Éteint'], ko: ['alerte', 'Ne répond pas'], repos: ['pause', 'Au repos'] };
+function blocChauffage(p) {
+  const c = p.chauffage, w = p.chauffage_conso?.w;
+  const e = ['chauffe', 'arret', 'ko'].includes(c.diag) ? c.diag : 'repos', [ie, txt] = ETAT_CHAUF[e];
+  const [im, cm] = STYLE_MODE[c.mode] || ['info', '#56656F'];
+  return `<span class="bloc-ch"><span class="consigne">${ic(im, 22, cm, 2.2)}<span><small>Consigne</small><b>${c.dispo ? esc(c.libelle) : 'Inconnue'}</b></span></span>
+    <span class="etat-ch ${e}">${ic(ie, 18)}<b>${txt}</b>${e === 'ko' || w == null ? '' : `<span>${esc(w)} W</span>`}</span></span>`;
 }
 function ligneConso(p) {
   const k = p.chauffage_conso;
-  if (!k || (k.w === null && k.kwh24 === null)) return '';
-  return `<span class="ligne-ch conso">${ic('eclair', 16, '#8A6A00', 2.2)}<span><b>${k.w === null ? '—' : esc(k.w) + ' W'}</b> · ${k.kwh24 === null ? '— kWh' : esc(k.kwh24) + ' kWh'} <span class="doux">sur 24 h</span></span></span>`;
+  return k && k.kwh24 !== null ? `<span class="ligne-ch conso">${ic('eclair', 16, '#8A6A00', 2.2)}<span><b>${esc(k.kwh24)} kWh</b> <span class="doux">sur 24 h</span></span></span>` : '';
 }
 const ICONE_INFO = { goutte: 'goutte', vent: 'vent', thermo: 'chauffage' };
 function lignesInfos(p) {
