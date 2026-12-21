@@ -1,6 +1,6 @@
 # Applications Home Assistant - Les Alberts
 
-## Portail Les Alberts (0.11.0)
+## Portail Les Alberts (0.12.0)
 Portail voyageurs pour tablette murale et smartphone, sur le réseau local uniquement.
 
 Fonctions :

@@ -151,9 +151,15 @@ pieces:
 
   - id: refuge
     nom: Chambre Refuge
-    type: non_pilote
+    type: convecteur
     temperature: sensor.capteur_ch_refuge_temperature
     humidite: sensor.capteur_ch_refuge_humidite
+    convecteur:                     # module NodOn SIN-4-FP-21 posé le 21/12/2026
+      mode: select.convecteur_refuge_mode_du_fil_pilote
+      puissance: sensor.convecteur_refuge_demande_instantanee
+      consommation: sensor.convecteur_refuge_consommation   # kWh cumulés (cumul 24 h)
+      interrupteur: switch.convecteur_refuge
+      modele: "Thermor Mozart Digital"
     lampes:
       - {id: plafond, nom: "Plafond Hue", entite: light.chambre_refuge, alimentation: *hue}
       - {id: lit, nom: "Lampe du lit", entite: light.lampe_lit_ch_refuge_light}
@@ -169,7 +175,7 @@ pieces:
           - {nom: Lumière naturelle, entite: scene.chambre_refuge_lumiere_naturelle}
           - {nom: Veilleuse, entite: scene.chambre_refuge_veilleuse}
     conseils:
-      - "Radiateur pas encore piloté : réglez-le directement sur l’appareil."
+      - "Le sélecteur du radiateur doit rester sur la position pilotée."
       - "Deux poussoirs commandent aussi l’éclairage : près de la porte et au grand lit."
 
   - id: entree

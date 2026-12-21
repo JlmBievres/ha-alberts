@@ -218,7 +218,8 @@ function bandeVeille() {
 function chauffageMaison() {
   const M = S.etat.maison_chauffage;
   if (!M) return '';
-  return `<section class="chauffage-maison"><div class="titre"><b>Chauffage de toute la maison</b><span>Les 5 radiateurs. Touchez un mode pour l’appliquer</span></div>${aide('radiateurs-portail')}
+  const nr = S.etat.pieces.filter(p => p.chauffage?.type === 'radiateur').length;
+  return `<section class="chauffage-maison"><div class="titre"><b>Chauffage de toute la maison</b><span>${nr > 1 ? `Les ${nr} radiateurs` : 'Le radiateur'}. Touchez un mode pour l’appliquer</span></div>${aide('radiateurs-portail')}
     <div class="segment bmodes">${M.options.map((o, k) => boutonMode((M.valeurs || [])[k], o === M.mode, o === 'Eco' ? 'Éco' : o.replace(/ -(\d)/, ' −$1'), (S.etat.modes_sous || {})[(M.valeurs || [])[k]], { type: 'maison_mode', valeur: o })).join('')}</div></section>`;
 }
 function accueil() {
@@ -604,7 +605,7 @@ async function vueEnergie(fin, nTxt) {
     <p class="doux petit">${N.linky ? 'Toute la maison : compteur Linky, données de la veille transmises chaque matin par Enedis. ' : 'Compteur Linky pas encore relié : seuls les radiateurs sont affichés. '}Chauffage : mesuré par les radiateurs pilotés. Les poêles à granulés ne figurent pas dans ces chiffres, à part leur allumage électrique. Montants en euros estimés au prix moyen de ${esc(N.prix)} € le kWh.</p>`;
   const droiteCol = `<section class="carte"><h2 style="margin-bottom:0">Chauffage par radiateur</h2><div class="doux petit" style="margin-bottom:10px">Sur ${n > 1 ? n + ' jours' : esc(N.lib)}</div>
       ${N.rad.map(r => `<a class="barre-rad lien-rad" href="#/radiateur/${encodeURIComponent(r.piece || '')}" aria-label="Détail du radiateur ${esc(r.nom)}"><div class="ligne"><span style="flex:1">${esc(r.nom)}</span><b>${esc(r.texte)} kWh</b>${ic('suite', 16, '#3A6EA5', 2.6)}</div><div class="jauge"><div style="width:${Math.round(100 * r.kwh / rmax)}%"></div></div></a>`).join('')}
-      <div class="doux petit ligne" style="align-items:flex-start;margin-top:8px">${ic('info', 16, '#56656F')}<span>Chambre Refuge : radiateur pas encore piloté, sa consommation est comprise dans « autres usages ».</span></div></section>
+      ${(S.etat?.pieces || []).filter(p => p.chauffage?.type === 'non_pilote').map(p => `<div class="doux petit ligne" style="align-items:flex-start;margin-top:8px">${ic('info', 16, '#56656F')}<span>${esc(p.nom)} : radiateur pas encore piloté, sa consommation est comprise dans « autres usages ».</span></div>`).join('')}</section>
     ${(N.app || []).length ? `<section class="carte"><h2 style="margin-bottom:0">Autres appareils mesurés</h2><div class="doux petit" style="margin-bottom:10px">Sur ${n > 1 ? n + ' jours' : esc(N.lib)} · ${esc(N.jour_lib.toLowerCase())} : ${N.app.map(a => `${esc(a.nom.toLowerCase())} ${esc(a.hier)} kWh ${esc(a.hier_e || '')}`).join(', ')}</div>
       ${N.app.map(a => `<a class="barre-rad lien-rad" href="#/appareil/${encodeURIComponent(a.piece + ':' + a.id)}" aria-label="Détail : ${esc(a.nom)}"><div class="ligne"><span style="flex:1">${esc(a.nom)}</span><b>${esc(a.texte)} kWh</b><span class="doux petit">${esc(a.e || '')}</span>${ic('suite', 16, '#3A6EA5', 2.6)}</div><div class="jauge"><div style="width:100%;background:#2FA0C8"></div></div></a>`).join('')}</section>` : ''}
     <section class="carte ligne">${ic('horloge', 24, '#3A6EA5')}<div style="flex:1"><b>Aujourd’hui, radiateurs</b><div class="doux petit">Mesuré en direct depuis minuit · ${esc(N.aujourdhui_e || '')}</div></div><span class="gros">${esc(N.aujourdhui)} kWh</span></section>

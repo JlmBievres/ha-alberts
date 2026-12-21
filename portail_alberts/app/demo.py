@@ -15,7 +15,7 @@ DIM = {"supported_color_modes": ["brightness"]}
 def etats():
     E = {
         **{f"sensor.convecteur_{c}_consommation": _e(v) for c, v in
-           (("chambre_meije", "402.1"), ("ecrins", "388.7"), ("entree_bas", "513.9"), ("atelier", "635.3"), ("sdb_cave", "357.3"))},
+           (("chambre_meije", "402.1"), ("ecrins", "388.7"), ("entree_bas", "513.9"), ("atelier", "635.3"), ("sdb_cave", "357.3"), ("refuge", "0.023"))},
         "select.convecteur_chambre_meije_mode_du_fil_pilote": _e("ComfortMinus1", options=OPTS),
         "sensor.convecteur_chambre_meije_demande_instantanee": _e("2.0"), "switch.convecteur_chambre_meije": _e("on"),
         "sensor.capteur_ch_meije_temperature": _e("15.1"), "sensor.capteur_ch_meije_humidite": _e("49.43"),
@@ -34,6 +34,8 @@ def etats():
         "sensor.capteur_sejour_temperature": _e("18.61"), "sensor.capteur_sejour_humidity": _e("49.73"),
         "sensor.capteur_salon_temperature": _e("19.2"), "sensor.capteur_salon_humidity": _e("61.26"),
         "sensor.capteur_douche_etage_temperature": _e("18.18"), "sensor.capteur_douche_etage_humidity": _e("50.92"),
+        "select.convecteur_refuge_mode_du_fil_pilote": _e("ComfortMinus2", options=OPTS),
+        "sensor.convecteur_refuge_demande_instantanee": _e("1.0"), "switch.convecteur_refuge": _e("on"),
         "sensor.capteur_ch_refuge_temperature": _e("17.44"), "sensor.capteur_ch_refuge_humidite": _e("41.05"),
         "sensor.capteur_exterieur_temperature": _e("3.75"),
         "weather.val_des_pres": _e("rainy", temperature=4.1, humidity=90, pressure=1007.5, wind_speed=10.8, wind_bearing=202, cloud_coverage=90),
@@ -76,7 +78,7 @@ def etats():
                  "sensor.capteur_exterieur_humidite": "66.95", "sensor.val_des_pres_freeze_chance": "70",
                  "sensor.capteur_sdbcave_humidity": "76.09", "sensor.capteur_entree_humidite": "67.61"}.items():
         E[k] = _e(v)
-    for m in ("chambre_meije", "ecrins", "entree_bas", "sdb_cave"):
+    for m in ("chambre_meije", "ecrins", "entree_bas", "sdb_cave", "refuge"):
         E[f"select.convecteur_{m}_mode_du_fil_pilote"] = _e("Off", options=OPTS)
         E[f"sensor.convecteur_{m}_demande_instantanee"] = _e("0.0")
     E["select.convecteur_atelier_mode_du_fil_pilote"] = _e("FrostProtection", options=OPTS)
