@@ -334,7 +334,7 @@ def analyser(CFG):
     pieces = []
     for p in CFG["pieces"]:
         t, h = num(p.get("temperature")), num(p.get("humidite"))
-        d = {"id": p["id"], "nom": p["nom"], "type": p.get("type", "sans_chauffage"),
+        d = {"id": p["id"], "nom": p["nom"], "type": p.get("type", "sans_chauffage"), "nature": p.get("nature", "autre"),
              "t": fmt(t), "h": None if h is None else f"{h:.0f} %", "humide": h is not None and h > S["humidite_max"],
              "conseils": p.get("conseils") or [],
              "historique_t": bool((p.get("temperature") or p.get("humidite")) and not p.get("masquer_temperatures")),

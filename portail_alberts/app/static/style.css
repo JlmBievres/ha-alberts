@@ -561,3 +561,13 @@ a.tuile-t:hover{border-color:var(--bleu)}
 .note-consigne{display:flex;gap:7px;align-items:flex-start;margin:10px 0 12px;font-size:13.5px;line-height:1.4;color:var(--doux)}
 .note-consigne svg{flex:0 0 auto;margin-top:2px}
 .note-consigne b{color:var(--encre)}
+
+/* 0.14.0 : accueil, pièces regroupées par nature (pictogramme et nuance de couleur) */
+.natures{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px 12px}
+.nature{grid-column:span var(--n);min-width:0;box-sizing:border-box;display:flex;flex-direction:column;background:var(--nf);border:1px solid var(--nt);border-radius:16px;padding:10px 8px 8px}
+.nature h2{display:flex;align-items:center;gap:9px;margin:0 4px 9px;font-size:17px;font-weight:800;line-height:1.2;color:var(--nc)}
+.nat-ic{flex:0 0 auto;width:32px;height:32px;border-radius:9px;background:var(--nc);display:flex;align-items:center;justify-content:center}
+.nat-cartes{flex:1;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:8px}
+.nature .piece{border-color:var(--nt);padding:13px 12px}
+@media (max-width:1180px){.nature{grid-column:1/-1}.nat-cartes{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:899px){.natures{gap:12px}.nat-cartes{grid-template-columns:repeat(2,minmax(0,1fr))}}

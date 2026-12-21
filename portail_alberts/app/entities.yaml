@@ -54,6 +54,7 @@ meteo:
   lieu: "Val-des-Prés"
 
 # Pièces. type : convecteur | poele | sans_chauffage | passage
+#   nature : groupe de l'accueil (vivre | chambre | bain | entree) ; absente = « Autres pièces »
 #   lampes : chaque lampe pilotable ; groupe : sous-titre (ex. « Coin TV ») ;
 #            alimentation : prise dont dépend la lampe (Hue : prise de la télévision)
 #   scenes : listes de scènes Home Assistant (4 au plus par liste)
@@ -63,6 +64,7 @@ meteo:
 pieces:
   - id: sejour
     nom: Séjour
+    nature: vivre
     type: poele
     temperature: sensor.capteur_sejour_temperature
     humidite: sensor.capteur_sejour_humidity
@@ -81,6 +83,7 @@ pieces:
 
   - id: salon
     nom: Salon
+    nature: vivre
     type: poele
     temperature: sensor.capteur_salon_temperature
     humidite: sensor.capteur_salon_humidity
@@ -112,6 +115,7 @@ pieces:
 
   - id: meije
     nom: Chambre Meije
+    nature: chambre
     type: convecteur
     temperature: sensor.capteur_ch_meije_temperature
     humidite: sensor.capteur_ch_meije_humidite
@@ -127,6 +131,7 @@ pieces:
 
   - id: ecrins
     nom: Chambre Écrins
+    nature: chambre
     type: convecteur
     temperature: sensor.capteur_ch_parents_temperature    # le capteur s'appelle encore « ch parents »
     humidite: sensor.capteur_ch_parents_humidite
@@ -150,6 +155,7 @@ pieces:
 
   - id: refuge
     nom: Chambre Refuge
+    nature: chambre
     type: convecteur
     temperature: sensor.capteur_ch_refuge_temperature
     humidite: sensor.capteur_ch_refuge_humidite
@@ -179,6 +185,7 @@ pieces:
 
   - id: entree
     nom: Entrée basse
+    nature: entree
     type: convecteur
     temperature: sensor.capteur_entree_temperature
     humidite: sensor.capteur_entree_humidite
@@ -195,6 +202,7 @@ pieces:
 
   - id: atelier
     nom: Atelier
+    nature: entree
     type: convecteur
     temperature: sensor.capteur_atelier_temperature
     humidite: sensor.capteur_atelier_humidity
@@ -208,6 +216,7 @@ pieces:
 
   - id: sdb
     nom: Salle de bain cave
+    nature: bain
     type: convecteur
     guide: {chauffage: seche-serviettes, lumieres: sdb, ventilation: sdb}   # fiches du guide (picto i)
     temperature: sensor.capteur_sdbcave_temperature
@@ -230,6 +239,7 @@ pieces:
 
   - id: douche
     nom: Douche étage
+    nature: bain
     type: sans_chauffage
     temperature: sensor.capteur_douche_etage_temperature
     humidite: sensor.capteur_douche_etage_humidity
@@ -239,6 +249,7 @@ pieces:
 
   - id: escalier
     nom: Escalier
+    nature: entree
     type: passage
     guide: {lumieres: escalier}
     lampes:

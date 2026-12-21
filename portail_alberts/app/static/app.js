@@ -49,6 +49,10 @@ const P = {
   thermoMoins: 'M9 14.5V5a2.5 2.5 0 0 1 5 0v9.5a4.5 4.5 0 1 1-5 0zM17.5 8h4.5',
   marche: 'M12 3v8M7 6.5a7.5 7.5 0 1 0 10 0',
   suite: 'M9 6l6 6-6 6',
+  canape: 'M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3M3 11a2 2 0 0 1 2 2v2h14v-2a2 2 0 1 1 3 1.700V18a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-3.300A2 2 0 0 1 3 11zM5 19v2M19 19v2',
+  lit: 'M3 5v15M3 17h18M21 20v-6a3 3 0 0 0-3-3h-8v6M6.500 10.500a1.800 1.800 0 1 0 0 3.600 1.800 1.800 0 0 0 0-3.600z',
+  douche: 'M4 21V7a4 4 0 0 1 8 0M8 11a4 4 0 0 1 8 0zM9 14.500v1.500M12 14.500v1.500M15 14.500v1.500M9 19v1.500M12 19v1.500M15 19v1.500',
+  outil: 'M14.700 6.300a4.500 4.500 0 0 0-5.900 5.700L3.500 17.300a2.200 2.200 0 0 0 3.200 3.200l5.300-5.300a4.500 4.500 0 0 0 5.700-5.900l-2.900 2.900-2.900-.700-.700-2.900z',
   pause: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM10 9v6M14 9v6',
   feu: 'M12 3c.8 3.2 5 5.4 5 10.2A5 5 0 0 1 7 13.2c0-2 1-3.2 2-4.2.2 1.5 1 2.3 1.8 2.5C11.4 8.8 10.8 6 12 3z',
   info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8h.01',
@@ -230,7 +234,22 @@ function accueil() {
   return `<header class="bandeau grand"><div><span class="sur">Montgenèvre · Hautes-Alpes</span><h1>Bienvenue aux Alberts</h1></div>
     <span class="droite" style="text-shadow:0 1px 2px rgba(0,0,0,.25)">${dehors}</span></header>
     ${chauffageMaison()}${etatMaison()}${E.veille ? bandeVeille() : ''}
-    <div class="grille g5">${E.pieces.map(cartePiece).join('')}</div>`;
+    ${piecesParNature(E.pieces)}`;
+}
+// Accueil : pièces regroupées par nature (champ « nature » d'entities.yaml), un pictogramme et une nuance par groupe
+const NATURES = [
+  ['vivre', 'Pièces à vivre', 'canape', '#1F6F68', '#DFEDEA', '#B5D3CD'],
+  ['chambre', 'Chambres', 'lit', '#55559E', '#E6E6F4', '#C5C5E2'],
+  ['bain', 'Salles de bain', 'douche', '#1A6A93', '#DAECF6', '#AED2E6'],
+  ['entree', 'Entrée, escalier et atelier', 'outil', '#6F5238', '#EEE7DF', '#D6C7B7'],
+  ['autre', 'Autres pièces', 'maison', '#56656F', '#EEF1F3', '#D3DCE3'],
+];
+function piecesParNature(pieces) {
+  const connues = NATURES.map(n => n[0]), nat = p => connues.includes(p.nature) ? p.nature : 'autre';
+  return `<div class="natures">${NATURES.map(([id, nom, icone, c, fond, trait]) => {
+    const l = pieces.filter(p => nat(p) === id);
+    return l.length ? `<section class="nature" aria-labelledby="nat-${id}" style="--n:${Math.min(5, l.length)};--nc:${c};--nf:${fond};--nt:${trait}"><h2 id="nat-${id}"><span class="nat-ic">${ic(icone, 20, '#fff', 2)}</span>${nom}</h2><div class="nat-cartes">${l.map(cartePiece).join('')}</div></section>` : '';
+  }).join('')}</div>`;
 }
 const EAU_COUL = { nuit: ['#E4F1EA', '#2F6B4F'], arret: ['#EEF1F3', '#56656F'], coupe: ['#FDF3D7', '#6B5A1E'] };
 const lienGuide = (id, repli) => id && toutesFiches(S.guide).some(f => f.id === id) ? '#/guide/' + encodeURIComponent(id) : repli ? lienGuide(repli) : null;
