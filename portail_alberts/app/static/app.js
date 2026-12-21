@@ -408,12 +408,18 @@ function cartePoele(p) {
     <div>${c.etat === 'off' ? 'Sa prise est coupée quand la maison est vide. ' : ''}Il se règle sur son écran. Remplissez-le et nettoyez-le tous les deux jours, poêle froid.</div>
     <div class="boutons"><a class="bouton poele" href="#/guide/poele-nettoyage">Nettoyage pas à pas</a><a class="bouton" href="#/depannage/poele">Le poêle ne chauffe pas</a></div></section>`;
 }
+// La consigne n'est pas la température de la pièce : deux sondes différentes (radiateur / capteur posé dans la pièce)
+function noteConsigne(c) {
+  if (!c.dispo || c.mode === 'Off') return '';
+  const f = lienGuide('consigne-temperature');
+  return `<p class="note-consigne">${ic('info', 16, '#56656F')}<span><b>La consigne est une indication.</b> Le radiateur se règle sur sa propre sonde. La température affichée ici vient d’un autre capteur, posé dans la pièce : un écart d’environ 1 °C est normal.${f ? ` <a href="${f}">En savoir plus</a>` : ''}</span></p>`;
+}
 function carteRadiateur(p) {
   const c = p.chauffage;
   if (!c.dispo) return `<section class="carte radiateur"><h2 class="avec-aide">Chauffage${aide(p.guide.chauffage)}</h2><p class="etat-ko">Le radiateur ne répond pas. Vérifiez qu’il est sous tension.</p></section>`;
   return `<section class="carte radiateur"><div class="ligne" style="flex-wrap:wrap"><h2 style="flex:1;margin:0">Chauffage</h2>${pastille(c.etat, DIAG[c.diag] || DIAG.arret).replace('class="pastille"', 'class="pastille grande"')}${aide(p.guide.chauffage)}</div>
     ${modesRadiateur(p)}
-    ${c.aide ? `<p class="explic">${esc(c.aide)}</p>` : ''}${blocConso(p)}</section>`;
+    ${c.aide ? `<p class="explic">${esc(c.aide)}</p>` : ''}${noteConsigne(c)}${blocConso(p)}</section>`;
 }
 // Boutons de mode « pastilles » (proposition B) : un pictogramme et une couleur par mode
 const STYLE_MODE = {
@@ -496,7 +502,7 @@ async function vueRadiateur(id, mois) {
     ['Puissance en ce moment', k.w != null ? k.w + ' W' : '—'], ['Consommation sur 24 h', k.kwh24 != null ? k.kwh24 + ' kWh' : '—'], ['Modèle', R?.modele || '—']];
   const gauche = `<section class="carte"><h2>Constantes</h2>${cst.map(([l, v]) => `<div class="ligne-cst"><span class="doux">${l}</span><b>${esc(v)}</b></div>`).join('')}</section>
     <section class="carte radiateur"><div class="ligne"><h2 style="flex:1;margin:0">Mode de fonctionnement</h2>${aide(p.guide.chauffage)}</div>${modesRadiateur(p)}
-      ${c.aide ? `<p class="explic">${esc(c.aide)}</p>` : ''}
+      ${c.aide ? `<p class="explic">${esc(c.aide)}</p>` : ''}${noteConsigne(c)}
       <div class="rappel-pilote"><b>Mode piloté :</b> sur le radiateur, le petit carré noir doit être sous le pictogramme maison, sinon le portail ne commande rien. Touchez ⓘ pour la marche à suivre.</div></section>`;
   let droite = '';
   if (!R0) droite = `<section class="carte"><h2>Puissance instantanée</h2><p class="doux">${k.w != null ? '<b style="font-size:28px;color:var(--texte)">' + esc(k.w) + ' W</b> maintenant<br>' : ''}Lecture de l’historique…</p></section><section class="carte doux">Lecture de la consommation du mois…</section>`;

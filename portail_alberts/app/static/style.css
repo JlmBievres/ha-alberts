@@ -556,3 +556,8 @@ a.tuile-t:hover{border-color:var(--bleu)}
 .bloc-ch .etat-ch.chauffe svg{fill:#F08A3C}
 .bloc-ch .etat-ch.ko{background:#A64B12;color:#fff}
 @media (max-width:899px){.bloc-ch .etat-ch{padding:6px 7px;gap:4px;font-size:12.5px}.bloc-ch .etat-ch b{font-size:12.5px}}
+
+/* 0.13.2 : consigne = indication, mesurée par une autre sonde que la température affichée */
+.note-consigne{display:flex;gap:7px;align-items:flex-start;margin:10px 0 12px;font-size:13.5px;line-height:1.4;color:var(--doux)}
+.note-consigne svg{flex:0 0 auto;margin-top:2px}
+.note-consigne b{color:var(--encre)}
