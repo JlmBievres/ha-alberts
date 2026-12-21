@@ -137,7 +137,7 @@ pieces:
       interrupteur: switch.convecteur_ecrins
       modele: "Thermor Mozart Digital"
     lampes:
-      - {id: plafonnier, nom: "Plafonnier Hue", entite: light.chambre_a_coucher, alimentation: *hue}
+      # light.chambre_a_coucher = groupe Hue de la pièce : ne contient que le chevet (vérifié le 21/12/2026), donc pas affiché
       - {id: chevet, nom: "Chevet", entite: light.hue_filament_bulb_1, alimentation: *hue}
     scenes:
       - titre: Scènes

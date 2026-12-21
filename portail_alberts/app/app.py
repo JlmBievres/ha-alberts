@@ -20,7 +20,7 @@ import maison
 import energie
 import temperatures
 
-VERSION = "0.13.0"
+VERSION = "0.13.1"
 ICI = Path(__file__).parent
 STATIC = ICI / "static"
 maison.DEMO = os.environ.get("DEMO") == "1"
