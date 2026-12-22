@@ -68,7 +68,7 @@ h2 { font-size: 20px; }
 .qrs section { flex: 1 0 auto; }
 .qrs .cle { font-size: 21px; margin-top: 3px; user-select: text; -webkit-user-select: text; }
 .qrs .cle span { font-size: 15px; }
-.qrs button { height: 40px; margin-top: 4px; padding: 0 16px; font-size: 14px; color: #1D5C8F; }
+.qrs .doux { color: #48606F; font-size: 14px; margin-top: 6px; }
 button:active { filter: brightness(.9); }
 button.attend { opacity: .55; }
 .hors { background: #A3400F; color: #fff; padding: 9px 20px; font-weight: 600; }

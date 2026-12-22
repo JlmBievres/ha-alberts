@@ -156,10 +156,9 @@ const ECRANS = {
   },
   wifi() {
     const v = X.vis, q = s => String(s).replace(/([\\;,:"])/g, '\\$1');
-    // Deux formats de QR code : WPA (le plus répandu) et SAE (WPA3). Un téléphone peut n'accepter que l'un des deux.
-    const t = X.sae ? 'SAE' : 'WPA';
-    return tete('Bienvenue !', 126) + (!v ? '' : `<div class="qrs"><section class="w"><h2>1. Se connecter au WiFi</h2>${v.wifi_nom && v.wifi_cle ? qr(`WIFI:T:${t};S:${q(v.wifi_nom)};P:${q(v.wifi_cle)};;`, 'QR code du WiFi', 164) +
-      `<div>Réseau <b>${esc(v.wifi_nom)}</b></div><div class="cle"><span>Clé</span> <b>${esc(v.wifi_cle)}</b></div><button data-sae>${X.sae ? 'QR code WPA3. Revenir au premier' : 'Ça ne marche pas ? Autre QR code'}</button>` : '<p>Le nom et la clé sont sur l’étiquette de la box.</p>'}</section>
+    // Même écriture que le partage WiFi d'Android (S, T, P, H) : c'est celle que tous les téléphones lisent.
+    return tete('Bienvenue !', 126) + (!v ? '' : `<div class="qrs"><section class="w"><h2>1. Se connecter au WiFi</h2>${v.wifi_nom && v.wifi_cle ? qr(`WIFI:S:${q(v.wifi_nom)};T:WPA;P:${q(v.wifi_cle)};H:false;;`, 'QR code du WiFi', 180) +
+      `<div>Réseau <b>${esc(v.wifi_nom)}</b></div><div class="cle"><span>Clé</span> <b>${esc(v.wifi_cle)}</b></div><div class="doux">Le code ne marche pas ? Tapez la clé.</div>` : '<p>Le nom et la clé sont sur l’étiquette de la box.</p>'}</section>
       <section><h2>2. Ouvrir l’appli de la maison</h2>${qr(location.origin, 'QR code de l’appli', 132)}<div>ou tapez <b>${esc((v.adresse || location.origin).replace(/^http:\/\//, ''))}</b></div></section></div>`);
   },
 };
@@ -185,7 +184,7 @@ function veille() {
   // Le bloc se décale chaque minute : évite de marquer l'écran.
   $('#veille').innerHTML = `${paysage(330, { moment: 'nuit', sol: '#0D2233' })}<div style="transform:translate(${m % 5 - 2}vw,${m % 7 - 3}vh)"><b class="h">${h}</b>${jour()}<span class="t">${esc(p.nom)} <b>${deg(p.t)}</b>, dehors <b>${deg(X.etat.exterieur.t)}</b></span></div>`;
 }
-function aller(...e) { X.ecran = e; X.html = ''; X.sae = false; rendre(); $('#vue').scrollTop = 0; if (e[0] === 'wifi') visiteurs(); }
+function aller(...e) { X.ecran = e; X.html = ''; rendre(); $('#vue').scrollTop = 0; if (e[0] === 'wifi') visiteurs(); }
 function echelle() {
   const l = innerWidth, h = innerHeight, k = Math.min(l / 375, h / 667), c = $('#cadre').style;
   c.width = l / k + 'px'; c.height = h / k + 'px'; c.transform = `scale(${k})`;
@@ -243,7 +242,6 @@ document.addEventListener('click', e => {
   if (d.a) agir(JSON.parse(d.a), b);
   else if (d.va) aller(...d.va.split('/'));
   else if ('retour' in d) aller(X.ecran[0] === 'piece' ? 'pieces' : 'accueil');
-  else if ('sae' in d) { X.sae = !X.sae; rendre(); }
   else if ('eteindre' in d) eteindre(true);
   else if ('non' in d) eteindre(false);
   else if ('oui' in d) { eteindre(false); agir({ type: 'maison_lumiere', valeur: 'off' }); }
