@@ -4,7 +4,7 @@
 'use strict';
 const RETOUR_S = 120, VEILLE_S = 300, LECTURE_MS = 3000;
 const ACCUEIL = new URLSearchParams(location.search).get('piece') || 'sejour';
-const X = { etat: null, ko: 0, ecran: ['accueil'], touche: Date.now(), decal: 0, vis: null, version: null, attend: null, html: '' };
+const X = { etat: null, ko: 0, ecran: ['accueil'], touche: Date.now(), decal: 0, vis: null, version: null, attend: null, html: '', amb: {} };
 
 const I = {
   ampoule: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z',
@@ -18,10 +18,11 @@ const I = {
   flocon: 'M12 2v20M4 6l16 12M20 6L4 18M9 3l3 3 3-3M9 21l3-3 3 3',
   marche: 'M12 3v8M7 6.5a7.5 7.5 0 1 0 10 0',
   porte: 'M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17M3 21h18M15 12h.01',
-  goutte: 'M12 3s-6 7-6 11a6 6 0 0 0 12 0c0-4-6-11-6-11z',
   vent: 'M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8',
   maison: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
   retour: 'M15 6l-6 6 6 6',
+  wifi: 'M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01',
+  suite: 'M9 6l6 6-6 6',
   grille: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z',
   canape: 'M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3M3 11a2 2 0 0 1 2 2v2h14v-2a2 2 0 1 1 3 1.700V18a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-3.300A2 2 0 0 1 3 11zM5 19v2M19 19v2',
@@ -52,79 +53,111 @@ const heure = () => date({ hour: '2-digit', minute: '2-digit' });
 const jour = () => { const j = date({ weekday: 'long', day: 'numeric', month: 'long' }); return j.charAt(0).toUpperCase() + j.slice(1); };
 const piece = id => X.etat.pieces.find(p => p.id === id);
 
-// ------------------------------------------------------------------ blocs
-function lumieres(p) {
-  const L = p.lumiere, on = L.etat === 'on', ko = L.nb_indispo === L.nb;
-  if (L.etat === 'none') return `<section class="carte"><div class="ligne">${ic('ampoule', 24, '#56656F')}<div class="pousse"><h2>Pas de lumière pilotée</h2><span class="doux">Utilisez les interrupteurs de la pièce.</span></div></div></section>`;
-  const txt = ko ? (X.etat.veille ? 'Indisponibles : maison en veille' : 'Indisponibles pour le moment')
-    : on ? `${L.nb_on} allumée${L.nb_on > 1 ? 's' : ''} sur ${L.nb}` : L.nb > 1 ? 'Toutes éteintes' : 'Éteinte';
-  const plusieurs = p.scenes.length > 1;
-  return `<section class="carte lum${on ? ' on' : ''}"><div class="ligne">${ic('ampoule', 24, '#8A6A00')}<div class="pousse"><h2>Lumières</h2><span class="doux">${txt}</span></div>
-    ${ko ? '' : `<button class="inter" aria-label="Lumières ${esc(p.nom)}" aria-pressed="${on}" ${act({ type: 'piece_lumiere', piece: p.id, valeur: on ? 'off' : 'on' })}><i></i></button>`}</div>
-    ${ko ? '' : p.scenes.map(g => (plusieurs ? `<span class="doux">${esc(g.titre)}</span>` : '') + `<div class="scenes${g.liste.length === 3 ? ' trois' : ''}">${g.liste.map(s =>
-      `<button ${act({ type: 'scene', piece: p.id, scene: s.id })}>${esc(s.nom)}</button>`).join('')}</div>`).join('')}</section>`;
+// ------------------------------------------------------------------ paysage
+// Le dessin montre la maison : fenêtres jaunes = une lumière est allumée, fumée = un poêle est en marche,
+// ciel selon l'heure du soleil, neige au sol de novembre à avril, flocons s'il neige.
+const LAT = 44.95, LON = 6.7;
+function soleil() {        // minutes du jour (UTC) : lever et coucher, à quelques minutes près
+  const t = new Date(Date.now() + X.decal), j = (Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate()) - Date.UTC(t.getUTCFullYear(), 0, 0)) / 864e5;
+  const r = Math.PI / 180, g = 2 * Math.PI * (j - 81) / 365, dec = 23.45 * r * Math.sin(g), eq = 9.87 * Math.sin(2 * g) - 7.53 * Math.cos(g) - 1.5 * Math.sin(g);
+  const h = Math.acos((Math.sin(-0.833 * r) - Math.sin(LAT * r) * Math.sin(dec)) / (Math.cos(LAT * r) * Math.cos(dec))) / r * 4, midi = 720 - 4 * LON - eq;
+  return { lever: midi - h, coucher: midi + h, m: t.getUTCHours() * 60 + t.getUTCMinutes(), mois: t.getUTCMonth() };
 }
-function modes(liste, actif, action, hauts) {
-  return `<div class="modes${hauts ? ' hauts' : ''}">${liste.map(m => {
-    const s = MODES[m.valeur] || ['radiateur', '#56656F', '#EEF1F3'], on = m.valeur === actif;
-    return `<button class="${on ? 'on' : ''}" aria-pressed="${on}" style="--c:${s[1]};--f:${s[2]}" ${act(action(m))}>${ic(s[0], 22, s[1])}${esc(m.libelle)}</button>`;
+function moment() {
+  const s = soleil();
+  if (s.m < s.lever - 30 || s.m > s.coucher + 30) return 'nuit';
+  return s.m < s.lever + 45 ? 'aube' : s.m > s.coucher - 60 ? 'soir' : 'jour';
+}
+const PALETTES = {      // ciel (3 teintes), sommets, neige des sommets, crêtes, pente, sapins
+  jour: ['#1D5C8F', '#7FB2CF', '#F6D3B8', '#6F9DBC', '#F4F8FA', '#33698F', '#C9DCE6', '#173F4F'],
+  aube: ['#35588A', '#B79BB8', '#FBC9A0', '#7C8FB4', '#FCE3DA', '#46628C', '#C4CFE0', '#1D3A50'],
+  soir: ['#2B3F78', '#B8708C', '#FFB074', '#7A6F9E', '#FFD3BF', '#46497F', '#B9BBD6', '#1E2C4C'],
+  nuit: ['#081624', '#12304A', '#25506C', '#23455F', '#8FB0C4', '#183850', '#1C3B51', '#0A1E2D'],
+};
+function paysage(h, o) {
+  o = o || {};
+  const m = o.moment || moment(), c = PALETTES[m], y = h - 330, E = X.etat, mois = soleil().mois, neige = mois >= 10 || mois <= 3, nuit = m === 'nuit';
+  const lum = E.pieces.some(p => p.lumiere.etat === 'on'), fume = !o.titre && E.pieces.some(p => p.chauffage && p.chauffage.type === 'poele' && p.chauffage.etat === 'on');
+  const pente = neige ? c[6] : { jour: '#8DB07C', aube: '#8FA583', soir: '#77856F', nuit: '#1D3B35' }[m], toit = neige ? (nuit ? '#C5D5DF' : '#FFFFFF') : '#5B3A26';
+  const flocons = /neige/i.test(E.exterieur.condition || '') ? [30, 88, 131, 176, 214, 262, 301, 347, 60, 155, 235, 325, 15, 110, 285].map((x, i) => `<circle cx="${x}" cy="${20 + i * 67 % 250}" r="${2 + i % 2}"/>`).join('') : '';
+  const etoiles = nuit && !flocons ? [[34, 112], [92, 96], [148, 74], [205, 108], [246, 62], [289, 118], [335, 92], [352, 40], [180, 30], [120, 44]].map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="1.2"/>`).join('') : '';
+  const id = 'c' + m + h;
+  return `<svg class="p" width="375" height="${h}" viewBox="0 ${-y} 375 ${h}" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c[0]}"/><stop offset=".62" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/></linearGradient></defs>
+    <rect y="${-y - 1}" width="375" height="${h + 1}" fill="url(#${id})"/><g fill="#fff" opacity=".7">${etoiles}</g>
+    <g transform="translate(66 14)"><path d="M-70 206L-36 168L0 200L38 176L66 192L112 128L139 158L170 104L206 146L231 132L268 178L300 156L340 196L375 176V330H-70Z" fill="${c[3]}"/><path d="M170 104L206 146L195 150L184 138L174 152L160 134L148 144ZM112 128L139 158L126 160L114 148L102 160L94 153Z" fill="${o.titre ? c[3] : c[4]}"/></g>
+    <path d="M0 240L46 214L92 236L150 196L204 232L252 206L312 238L375 212V330H0Z" fill="${c[5]}"/><path d="M0 272C60 240 130 262 190 252S310 232 375 250V330H0Z" fill="${pente}"/>
+    <path d="M22 284l11-34 11 34zM40 290l9-28 9 28zM4 292l9-26 9 26z${o.titre ? '' : 'M330 276l12-38 12 38zM350 284l10-30 10 30zM312 284l9-26 9 26z'}" fill="${c[7]}"/>
+    <path d="M0 296C80 272 160 290 230 282S330 276 375 286V331H0Z" fill="${o.sol || 'var(--sol)'}"/>
+    <g${o.titre ? ' transform="translate(92 2)"' : ''}><path d="M205 254h62v36h-62z" fill="${nuit ? '#4A2E1C' : '#7A4A2B'}"/><path d="M205 276h62v14h-62z" fill="${nuit ? '#5B6670' : '#D8D3CB'}"/><path d="M250 228h8v17l-8-6z" fill="#5C5A58"/><path d="M196 257l40-27 40 27-4 5-36-24-36 24z" fill="${toit}"/>
+    <path d="M214 260h13v11h-13zM245 260h13v11h-13z" fill="${lum ? '#FFCB4D' : nuit ? '#1B2B38' : '#33505F'}"/><path d="M231 274h11v16h-11z" fill="#3E2616"/>
+    ${fume ? `<path d="M254 222c-7-9 8-12 1-23s9-14 3-27" fill="none" stroke="${nuit ? '#A9BFCC' : '#fff'}" stroke-width="6" stroke-linecap="round" opacity=".8"/>` : ''}</g><g fill="#fff" opacity=".9">${flocons}</g></svg>`;
+}
+
+// ------------------------------------------------------------------ blocs
+const horsLigne = () => X.ko > 2 ? '<div class="hors">La maison ne répond pas. Nouvel essai en cours…</div>' : '';
+const tete = (t, h) => `<header class="scene" style="height:${h}px">${paysage(h, { titre: true })}<div class="tt"><button class="retour" aria-label="Retour" data-retour>${ic('retour', 26, '', 2.6)}</button><h1>${t}</h1></div></header>${horsLigne()}`;
+function lumieres(p, nom) {
+  const L = p.lumiere, on = L.etat === 'on', ko = L.nb_indispo === L.nb;
+  if (L.etat === 'none') return `<section class="bloc"><h2>${nom}</h2><span class="doux">Pas de lumière pilotée : utilisez les interrupteurs.</span></section>`;
+  if (!on) delete X.amb[p.id];
+  if (ko) return `<section class="bloc"><h2>${nom}</h2><span class="doux">${X.etat.veille ? 'Maison en veille : les lumières reviendront à la mise en route.' : 'Les lumières ne répondent pas pour le moment.'}</span></section>`;
+  return `<section class="bloc"><div class="ligne"><h2 class="pousse">${nom}</h2><button class="inter" aria-label="${nom}" aria-pressed="${on}" ${act({ type: 'piece_lumiere', piece: p.id, valeur: on ? 'off' : 'on' })}><i></i></button></div>
+    ${p.scenes.map(g => (p.scenes.length > 1 ? `<span class="doux">${esc(g.titre === 'Scènes' ? 'Pièce' : g.titre)}</span>` : '') + `<div class="scenes${g.liste.length === 3 ? ' trois' : ''}">${g.liste.map(s =>
+      `<button class="${X.amb[p.id] === s.id ? 'on' : ''}" ${act({ type: 'scene', piece: p.id, scene: s.id })}>${esc(s.nom)}</button>`).join('')}</div>`).join('')}</section>`;
+}
+function modes(liste, actif, action) {
+  return `<div class="modes">${liste.map(m => {
+    const s = MODES[m.valeur] || ['radiateur', '#56656F'], on = m.valeur === actif;
+    return `<button class="${on ? 'on' : ''}" aria-pressed="${on}" style="--c:${s[1]}" ${act(action(m))}>${ic(s[0], 24)}${esc(m.libelle)}</button>`;
   }).join('')}</div>`;
 }
-const poele = (c, p) => `<div class="ligne">${ic('flamme', 22, '#7A4E24')}<b class="pousse" style="font-size:15px">Poêle · ${esc(p.nom)}</b><span class="pastille${c.etat === 'on' ? ' chaud' : ''}">${esc(c.libelle)}</span></div>`;
-const bas = l => `<div class="bas">${l.map((b, i) => `<button class="${i ? '' : 'p'}" ${b[2]}>${ic(b[0], 24, '', 1.9)}${b[1]}</button>`).join('')}</div>`;
-const titre = (t, s) => `<header class="titre"><button class="retour" aria-label="Retour" data-retour>${ic('retour', 22, '', 2.6)}</button><div><h1>${t}</h1><div class="doux" style="font-size:14px">${s}</div></div></header>`;
-const horsLigne = () => X.ko > 2 ? '<div class="hors">La maison ne répond pas. Nouvel essai en cours…</div>' : '';
+const chauffe = p => p.chauffage && (p.chauffage.diag === 'chauffe' || p.chauffage.type === 'poele' && p.chauffage.etat === 'on');
+const etatRad = c => !c.dispo ? 'Ne répond pas' : c.diag === 'chauffe' ? 'Chauffe' : c.diag === 'arret' ? 'Éteint' : 'Au repos';
 
 // ------------------------------------------------------------------ écrans
 const ECRANS = {
   accueil() {
-    const E = X.etat, p = piece(ACCUEIL) || E.pieces[0], M = E.maison_chauffage, c = p.chauffage || {};
-    const portes = E.portes || [], ouvertes = portes.filter(x => x.etat === 'ouverte'), inconnues = portes.filter(x => x.etat === 'inconnu'), w = E.eau_chaude;
-    const infos = [];
-    if (portes.length) {
-      const t = ouvertes.length === 1 ? court(ouvertes[0].nom.replace(/^Porte d.entrée (.)/, (m, l) => l.toUpperCase())) + ' ouverte' : ouvertes.length ? ouvertes.length + ' ouvertes' : inconnues.length ? 'État inconnu' : 'Fermées';
-      infos.push(['porte', 'Portes d’entrée', t, ouvertes.length || inconnues.length]);
-    }
-    if (w) infos.push(['goutte', 'Eau chaude', w.texte.replace(/^Eau chaude (.)/, (m, l) => l.toUpperCase()), w.etat === 'coupe']);
-    return `<header class="tete"><div><div class="gros">${heure()}</div><div>${jour()}</div></div><div style="text-align:right"><h1>${deg(p.t)}</h1><div>${esc(p.nom)} · dehors ${deg(E.exterieur.t)}</div></div></header>${horsLigne()}
-      ${lumieres(p)}
-      <section class="carte">${c.type === 'poele' ? poele(c, p) : ''}${M ? `<div class="doux${c.type === 'poele' ? ' sep' : ''}">Radiateurs de toute la maison${M.mixte ? ' : <b>réglages différents</b>' : ''}</div>
-        ${modes(M.options.map((o, k) => ({ option: o, valeur: M.valeurs[k], libelle: M.libelles[k] })), M.mode && M.valeurs[M.options.indexOf(M.mode)], m => ({ type: 'maison_mode', valeur: m.option }))}` : ''}</section>
-      <div class="etats">${infos.map(i => `<div class="carte${i[3] ? ' alerte' : ''}">${ic(i[0])}<span><small>${i[1]}</small><b>${esc(i[2])}</b></span></div>`).join('')}</div>
-      ${bas([['grille', 'Autres pièces', va('pieces')], ['qr', 'WiFi et appli', va('wifi')], ['marche', 'Tout éteindre', 'data-eteindre']])}`;
+    const E = X.etat, p = piece(ACCUEIL) || E.pieces[0], c = p.chauffage || {}, infos = [];
+    if (c.type === 'poele') infos.push(c.etat === 'on' ? 'Le poêle est en marche' : 'Poêle : ' + esc(c.libelle.toLowerCase()));
+    else if (c.type === 'radiateur') infos.push('Radiateur : ' + etatRad(c).toLowerCase());
+    const portes = E.portes || [], o = portes.filter(x => x.etat === 'ouverte'), i = portes.filter(x => x.etat === 'inconnu');
+    if (portes.length) infos.push(o.length ? `<span class="al">${o.length > 1 ? 'Portes d’entrée ouvertes' : esc(o[0].nom) + ' ouverte'}</span>` : i.length ? '<span class="al">Porte : état inconnu</span>' : 'Portes fermées');
+    if (E.eau_chaude && E.eau_chaude.etat === 'coupe') infos.push('<span class="al">Eau chaude coupée</span>');
+    const h = infos.length > 2 ? 298 : 318;
+    return `<header class="scene" style="height:${h}px">${paysage(h)}<div class="heure">${heure()}</div><div class="jour">${jour()}</div><div class="dehors"><b>${deg(E.exterieur.t)}</b>dehors</div></header>${horsLigne()}
+      <div class="mesure"><h1 aria-label="${esc(p.nom)}">${deg(p.t)}</h1><div>${infos.join('<br>')}</div></div>
+      ${lumieres(p, 'Lumières du ' + esc(p.nom.toLowerCase()))}
+      <nav class="barre">${[['grille', 'Pièces', va('pieces')], ['radiateur', 'Chauffage', va('chauffage')], ['wifi', 'WiFi et appli', va('wifi')], ['marche', 'Tout éteindre', 'data-eteindre']].map(b => `<button ${b[2]}>${ic(b[0], 25, '', 1.8)}${b[1]}</button>`).join('')}</nav>`;
   },
   pieces() {
     const connues = NATURES.map(n => n[0]);
-    return titre('Les pièces', 'Touchez une pièce pour l’ouvrir') + horsLigne() + `<div class="groupes">${NATURES.map(n => {
+    return tete('Les pièces', 138) + `<div class="groupes">${NATURES.map(n => {
       const l = X.etat.pieces.filter(p => (connues.includes(p.nature) ? p.nature : 'autre') === n[0]);
-      return l.length ? `<section class="groupe" style="--c:${n[3]};--f:${n[4]};--t:${n[5]}"><h2>${ic(n[2], 18)}${n[1]}</h2><div class="tuiles" style="grid-template-columns:repeat(${Math.min(3, l.length)},1fr)">${l.map(p => {
-        const on = p.lumiere.etat === 'on', ch = p.chauffage && (p.chauffage.diag === 'chauffe' || p.chauffage.etat === 'on' && p.chauffage.type === 'poele');
-        return `<button class="${on ? 'on' : ''}" ${va('piece', p.id)}>${esc(court(p.nom))}<span><span class="pousse">${p.t ? deg(p.t) : ''}</span>${on ? ic('ampoule', 17, '#8A6A00', 2.2) : ''}${ch ? ic('feu', 17, '#B4561A') : ''}</span></button>`;
-      }).join('')}</div></section>` : '';
-    }).join('')}</div><div class="legende doux"><span>${ic('ampoule', 16, '#8A6A00', 2.2)}allumée</span><span>${ic('feu', 16, '#B4561A')}en chauffe</span></div>`;
+      return l.length ? `<section><h2>${n[1]}</h2><div class="tuiles" style="grid-template-columns:repeat(${Math.min(3, l.length)},1fr)">${l.map(p =>
+        `<button class="${p.lumiere.etat === 'on' ? 'on' : ''}" ${va('piece', p.id)}>${esc(court(p.nom))}<span>${p.t ? deg(p.t) : ''}${chauffe(p) ? `<i class="feu">${ic('feu', 20, '', 2.2)}</i>` : ''}</span></button>`).join('')}</div></section>` : '';
+    }).join('')}<div class="doux" style="text-align:center;font-size:14px">En jaune : lumière allumée</div></div>`;
   },
   piece(id) {
     const p = piece(id);
     if (!p) return ECRANS.accueil();
-    const c = p.chauffage, w = p.chauffage_conso && p.chauffage_conso.w, v = p.ventilation;
+    const c = p.chauffage, v = p.ventilation, serre = p.scenes.length > 1 || v;
     let ch = '';
-    if (c && c.type === 'radiateur') {
-      const e = !c.dispo ? 'Ne répond pas' : (c.diag === 'chauffe' ? 'Chauffe' : c.diag === 'arret' ? 'Éteint' : 'Au repos') + (w == null ? '' : ` · ${esc(w)} W`);
-      ch = `<section class="carte"><div class="ligne">${ic('radiateur', 22, '#1E5A8A')}<h2 class="pousse">Radiateur</h2><span class="pastille ${!c.dispo ? 'ko' : c.diag === 'chauffe' ? 'chaud' : ''}">${e}</span></div>
-        ${c.dispo ? modes(c.modes, c.mode, m => ({ type: 'mode', piece: p.id, valeur: m.valeur }), true) + '<div class="doux">La température se règle sur le radiateur, avec ▲ et ▼.</div>' : '<div class="doux">Vérifiez qu’il est sous tension.</div>'}</section>`;
-    } else if (c && c.type === 'poele') ch = `<section class="carte">${poele(c, p)}<div class="doux">Il se règle sur son écran.</div></section>`;
-    const vt = v ? `<section class="carte"><div class="ligne">${ic('vent', 22, '#1E7FAE')}<div class="pousse"><h2>Ventilation</h2><span class="doux">${v.ko ? 'Ne répond pas' : v.on ? 'En marche' : 'Arrêtée'}</span></div>
-      ${v.ko ? '' : `<button class="inter" aria-label="Ventilation" aria-pressed="${v.on}" ${act({ type: 'ventilation', piece: p.id, valeur: v.on ? 'off' : 'on' })}><i></i></button>`}</div></section>` : '';
-    return titre(esc(p.nom), p.t ? `${deg(p.t)}${p.h ? ' · ' + esc(p.h) + ' d’humidité' : ''}` : 'Pas de capteur') + horsLigne() + lumieres(p) + ch + vt +
-      bas([['maison', esc((piece(ACCUEIL) || p).nom), va('accueil')], ['grille', 'Autres pièces', va('pieces')]]);
+    if (c && c.type === 'radiateur') ch = `<section class="bloc"><div class="ligne"><h2 class="pousse">Radiateur</h2><span class="${c.dispo ? 'doux' : 'al'}">${etatRad(c)}</span></div>
+      ${c.dispo ? modes(c.modes, c.mode, m => ({ type: 'mode', piece: p.id, valeur: m.valeur })) : '<span class="doux">Vérifiez qu’il est sous tension.</span>'}</section>`;
+    else if (c && c.type === 'poele') ch = `<section class="bloc"><div class="ligne"><h2 class="pousse">Poêle</h2><span class="doux">${esc(c.libelle)}</span></div><span class="doux">Il se règle sur son écran.</span></section>`;
+    const vt = v ? `<section class="bloc"><div class="ligne"><h2 class="pousse">Ventilation</h2>${v.ko ? '<span class="al">Ne répond pas</span>' : `<button class="inter" aria-label="Ventilation" aria-pressed="${v.on}" ${act({ type: 'ventilation', piece: p.id, valeur: v.on ? 'off' : 'on' })}><i></i></button>`}</div></section>` : '';
+    return tete(esc(p.nom), serre ? 150 : 190) + `<div class="mesure petite"><b>${p.t ? deg(p.t) : ''}</b><div>${p.t ? (p.h ? esc(p.h) + ' d’humidité' : '') : 'Pas de capteur de température'}</div></div>${lumieres(p, 'Lumières')}${ch}${vt}`;
+  },
+  chauffage() {
+    const E = X.etat, M = E.maison_chauffage, r = E.pieces.filter(p => p.chauffage && p.chauffage.type === 'radiateur');
+    return tete('Chauffage', 138) + (M ? `<section class="bloc" style="padding-top:4px"><h2>Tous les radiateurs</h2>${M.mixte ? '<span class="doux">Les réglages diffèrent selon les pièces. Un mode choisi ici s’applique partout.</span>' : ''}
+      ${modes(M.options.map((o, k) => ({ option: o, valeur: M.valeurs[k], libelle: M.libelles[k] })), M.mode && M.valeurs[M.options.indexOf(M.mode)], m => ({ type: 'maison_mode', valeur: m.option }))}</section>` : '') +
+      `<section class="bloc"><div class="rads">${r.map(p => `<button ${va('piece', p.id)}><span class="pousse">${esc(p.nom)}</span>${chauffe(p) ? `<i class="feu">${ic('feu', 19, '', 2.2)}</i>` : ''}<span class="m${p.chauffage.dispo ? '' : ' al'}">${p.chauffage.dispo ? esc(p.chauffage.libelle) : 'Ne répond pas'}</span>${ic('suite', 16, '', 2.4)}</button>`).join('')}</div></section>`;
   },
   wifi() {
-    const v = X.vis;
-    if (!v) return titre('Bienvenue !', 'Lecture en cours…');
-    const q = s => String(s).replace(/([\\;,:"])/g, '\\$1');
-    return titre('Bienvenue !', 'Scannez avec l’appareil photo du téléphone') +
-      `<section class="carte qr"><h2><i>1</i>Se connecter au WiFi</h2>${v.wifi_nom && v.wifi_cle ? qr(`WIFI:T:WPA;S:${q(v.wifi_nom)};P:${q(v.wifi_cle)};;`, 'QR code du WiFi') + `<div>Réseau : <b>${esc(v.wifi_nom)}</b></div>` : '<p>Le nom et la clé du WiFi sont sur l’étiquette de la box.</p>'}</section>
-      <section class="carte qr"><h2><i>2</i>Ouvrir l’appli de la maison</h2>${qr(location.origin, 'QR code de l’appli')}<div>ou tapez <b>${esc(v.adresse || location.origin)}</b></div></section>`;
+    const v = X.vis, q = s => String(s).replace(/([\\;,:"])/g, '\\$1');
+    return tete('Bienvenue !', 138) + (!v ? '' : `<div class="qrs"><section><h2>1. Se connecter au WiFi</h2>${v.wifi_nom && v.wifi_cle ? qr(`WIFI:T:WPA;S:${q(v.wifi_nom)};P:${q(v.wifi_cle)};;`, 'QR code du WiFi') + `<div>Réseau <b>${esc(v.wifi_nom)}</b></div>` : '<p>Le nom et la clé sont sur l’étiquette de la box.</p>'}</section>
+      <section><h2>2. Ouvrir l’appli de la maison</h2>${qr(location.origin, 'QR code de l’appli')}<div>ou tapez <b>${esc((v.adresse || location.origin).replace(/^http:\/\//, ''))}</b></div></section></div>`);
   },
 };
 function qr(txt, nom) {
@@ -132,12 +165,13 @@ function qr(txt, nom) {
   const q = qrcode(0, 'M'); q.addData(txt); q.make();
   const n = q.getModuleCount(), m = 4; let d = '';
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x + m} ${y + m}h1v1h-1z`;
-  return `<svg width="178" height="178" viewBox="0 0 ${n + 2 * m} ${n + 2 * m}" role="img" aria-label="${nom}" shape-rendering="crispEdges"><path d="${d}" fill="#0E2F3E"/></svg>`;
+  return `<svg width="176" height="176" viewBox="0 0 ${n + 2 * m} ${n + 2 * m}" role="img" aria-label="${nom}" shape-rendering="crispEdges"><path d="${d}" fill="#0E2F3E"/></svg>`;
 }
 
 // ------------------------------------------------------------------ affichage
 function rendre() {
   if (!X.etat) { if (X.ko > 2) $('#vue').innerHTML = '<p class="attente">La maison ne répond pas.<br>Nouvel essai en cours…</p>'; return; }
+  $('#cadre').className = moment() === 'nuit' ? 'nuit' : '';
   const h = ECRANS[X.ecran[0]](X.ecran[1]);
   // On ne touche à la page que si quelque chose a changé : pas de clignotement, pas d'appui perdu.
   if (h !== X.html) { X.html = h; $('#vue').innerHTML = h; }
@@ -146,7 +180,7 @@ function rendre() {
 function veille() {
   const p = piece(ACCUEIL) || X.etat.pieces[0], h = heure(), m = +h.slice(-2);
   // Le bloc se décale chaque minute : évite de marquer l'écran.
-  $('#veille').innerHTML = `<div style="transform:translate(${m % 5 - 2}vw,${(m % 7 - 3) * 2.500}vh)"><div class="h">${h}</div><div class="j">${jour()}</div><div class="t"><span><b>${deg(p.t)}</b>${esc(p.nom)}</span><span><b>${deg(X.etat.exterieur.t)}</b>Dehors</span></div></div>`;
+  $('#veille').innerHTML = `${paysage(330, { moment: 'nuit', sol: '#0D2233' })}<div style="transform:translate(${m % 5 - 2}vw,${m % 7 - 3}vh)"><b class="h">${h}</b>${jour()}<span class="t">${esc(p.nom)} <b>${deg(p.t)}</b>, dehors <b>${deg(X.etat.exterieur.t)}</b></span></div>`;
 }
 function aller(...e) { X.ecran = e; X.html = ''; rendre(); $('#vue').scrollTop = 0; if (e[0] === 'wifi') visiteurs(); }
 function echelle() {
@@ -184,7 +218,8 @@ async function visiteurs() { try { X.vis = await lire('/api/visiteurs'); } catch
 async function agir(a, b) {
   if (X.attend) return;
   X.attend = a; if (b) b.classList.add('attend');
-  try { const r = await lire('/api/action', a); if (!r.ok) message(r.message || 'La commande n’a pas abouti.'); }
+  try { const r = await lire('/api/action', a); if (r.ok && a.type === 'scene') X.amb[a.piece] = a.scene; else if (a.type === 'piece_lumiere') delete X.amb[a.piece];
+    if (!r.ok) message(r.message || 'La commande n’a pas abouti.'); }
   catch (e) { message('La maison ne répond pas. Réessayez dans un instant.'); }
   X.attend = null; X.html = '';
   await rafraichir(); rendre();
@@ -192,7 +227,7 @@ async function agir(a, b) {
 function eteindre(ouvrir) {
   const d = $('#dialogue');
   d.className = ouvrir ? 'vu' : '';
-  d.innerHTML = ouvrir ? `<div class="dlg" role="dialog" aria-label="Tout éteindre"><h2>Éteindre toutes les lumières ?</h2><p>Dans toute la maison, chambres comprises. Le chauffage ne change pas.</p><div class="bas"><button data-non>Annuler</button><button class="p" data-oui>Tout éteindre</button></div></div>` : '';
+  d.innerHTML = ouvrir ? `<div class="dlg" role="dialog" aria-label="Tout éteindre"><h2>Éteindre toutes les lumières ?</h2><p>Dans toute la maison, chambres comprises. Le chauffage ne change pas.</p><div class="scenes"><button data-non>Annuler</button><button class="p" data-oui>Tout éteindre</button></div></div>` : '';
 }
 
 document.addEventListener('click', e => {
