@@ -67,10 +67,15 @@ def piece_de(CFG, conso):
     return next((p["id"] for p in CFG["pieces"] if (p.get("convecteur") or {}).get("consommation") == conso), "")
 
 
-def _par_cle(rows, cle):
+def _par_cle(rows, cle, fin):
+    """Variations cumulées par jour, avant « fin » : pour la période « day », Home Assistant arrondit la fin
+    au jour suivant et renvoie donc un jour de trop quand on demande jusqu'à minuit."""
     out = {}
     for x in rows or []:
-        k = cle(maison._instant(x["start"]))
+        t = maison._instant(x["start"])
+        if t >= fin:
+            continue
+        k = cle(t)
         out[k] = out.get(k, 0) + (x.get("change") or 0)
     return out
 
@@ -115,11 +120,11 @@ def calculer(CFG, fin=None, n=7):
     for r in (r_per, r_auj):
         if isinstance(r, dict) and r.get("erreur"):
             raise RuntimeError(r["erreur"])
-    tot = _par_cle((r_per or {}).get(lid), cle) if lid else {}
-    par_rad = {i: _par_cle((r_per or {}).get(i), cle) for _, i in rads}
+    tot = _par_cle((r_per or {}).get(lid), cle, dfin) if lid else {}
+    par_rad = {i: _par_cle((r_per or {}).get(i), cle, dfin) for _, i in rads}
     ch = {k: sum(par_rad[i].get(k, 0) for _, i in rads) for k in cles}
     lab = (lambda k: maison.JOURS[k.weekday()] + f" {k.day}") if n <= 10 else (lambda k: f"{k.day}/{k.month}")
-    par_app = {a[1]: _par_cle((r_per or {}).get(a[1]), cle) for a in apps}
+    par_app = {a[1]: _par_cle((r_per or {}).get(a[1]), cle, dfin) for a in apps}
     ap = {k: sum(par_app[a[1]].get(k, 0) for a in apps) for k in cles}
     jours = [{"lab": lab(k), "tot": None if k not in tot else round(tot[k], 2), "ch": round(ch[k], 2), "ap": round(ap[k], 2)} for k in cles]
     T = sum(tot.values()) if tot else None
@@ -271,7 +276,7 @@ def radiateur(CFG, pid, mois=None, aid=None):
                 if isinstance(r, dict) and r.get("erreur"):
                     raise RuntimeError(r["erreur"])
                 if k == "m":
-                    jours = _par_cle((r or {}).get(c["consommation"]), lambda t: t.day)
+                    jours = _par_cle((r or {}).get(c["consommation"]), lambda t: t.day, finm)
                     rm = [round(jours[d], 1) if d in jours else None for d in range(1, (finm - debm).days + 1)]
                     _RAD[cm] = (time.time(), 86400 if passe else 120, rm)
                 else:

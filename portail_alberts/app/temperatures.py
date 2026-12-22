@@ -249,7 +249,10 @@ def piece(CFG, pid, periode=None, mois=None):
         for eid, k in ((c["t"], "t"), (c["h"], "h")):
             for x in (r or {}).get(eid) or []:
                 try:
-                    d = maison._instant(x["start"]).day
+                    t = maison._instant(x["start"])
+                    if t >= finm:      # Home Assistant renvoie aussi le 1er du mois suivant
+                        continue
+                    d = t.day
                 except (KeyError, TypeError, ValueError):
                     continue
                 j = jours.setdefault(d, {})
