@@ -4,7 +4,7 @@
 'use strict';
 const RETOUR_S = 120, VEILLE_S = 300, LECTURE_MS = 3000;
 const ACCUEIL = new URLSearchParams(location.search).get('piece') || 'sejour';
-const X = { etat: null, ko: 0, ecran: ['accueil'], touche: Date.now(), decal: 0, vis: null, version: null, attend: null, html: '', amb: {} };
+const X = { etat: null, ko: 0, ecran: ['accueil'], touche: Date.now(), decal: 0, vis: null, version: null, attend: null, html: '', amb: {}, glisse: false, force: {} };
 
 const I = {
   ampoule: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z',
@@ -109,13 +109,22 @@ function paysage(h, o) {
 // ------------------------------------------------------------------ blocs
 const horsLigne = () => X.ko > 2 ? '<div class="hors">La maison ne répond pas. Nouvel essai en cours…</div>' : '';
 const tete = (t, h) => `<header class="scene" style="height:${h}px">${paysage(h, { titre: true })}<div class="tt"><button class="retour" aria-label="Retour" data-retour>${ic('retour', 26, '', 2.6)}</button><h1>${t}</h1></div></header>${horsLigne()}`;
+// Curseur d'intensité. La valeur choisie reste affichée quelques secondes, le temps que la lampe la confirme.
+function curseur(cle, on, pct, nom, a) {
+  const f = X.force[cle], v = f && Date.now() - f.t < 5000 ? f.v : on ? pct || 100 : 0;
+  return `<div class="curseur"><input type="range" min="0" max="100" value="${v}" style="--v:${v}%" aria-label="Intensité ${esc(nom)}" data-cle="${esc(cle)}" data-glisse="${esc(JSON.stringify(a))}"><output>${v ? v + ' %' : ''}</output></div>`;
+}
+const intensite = p => curseur(p.id, p.lumiere.etat === 'on', p.lumiere.luminosite, p.nom, { type: 'piece_lumiere', piece: p.id });
+const interrupteur = (on, nom, a) => `<button class="inter" aria-label="${esc(nom)}" aria-pressed="${on}" ${act(Object.assign({ valeur: on ? 'off' : 'on' }, a))}><i></i></button>`;
+// Pièce qui n'a que de la lumière (escalier) : tout se commande depuis la liste des pièces.
+const lumiereSeule = p => !p.t && !p.chauffage && !p.ventilation && !p.porte && !p.infos.length && !p.scenes.length && p.lumiere.etat !== 'none' && p.lumiere.nb_indispo < p.lumiere.nb;
 function lumieres(p, nom) {
   const L = p.lumiere, on = L.etat === 'on', ko = L.nb_indispo === L.nb;
   if (L.etat === 'none') return `<section class="bloc"><h2>${nom}</h2><span class="doux">Pas de lumière pilotée : utilisez les interrupteurs.</span></section>`;
   if (!on) delete X.amb[p.id];
   if (ko) return `<section class="bloc"><h2>${nom}</h2><span class="doux">${X.etat.veille ? 'Maison en veille : les lumières reviendront à la mise en route.' : 'Les lumières ne répondent pas pour le moment.'}</span></section>`;
   return `<section class="bloc"><div class="ligne"><h2 class="pousse">${nom}</h2><button class="inter" aria-label="${nom}" aria-pressed="${on}" ${act({ type: 'piece_lumiere', piece: p.id, valeur: on ? 'off' : 'on' })}><i></i></button></div>
-    ${p.scenes.map(g => (p.scenes.length > 1 ? `<span class="doux">${esc(g.titre === 'Scènes' ? 'Pièce' : g.titre)}</span>` : '') + `<div class="scenes${g.liste.length === 3 ? ' trois' : ''}">${g.liste.map(s =>
+    ${!p.scenes.length && L.variable ? intensite(p) + (L.nb > 1 ? `<button class="lien" ${va('lampes', p.id)}>Régler lampe par lampe ${ic('suite', 16, '', 2.6)}</button>` : '') : ''}${p.scenes.map(g => (p.scenes.length > 1 ? `<span class="doux">${esc(g.titre === 'Scènes' ? 'Pièce' : g.titre)}</span>` : '') + `<div class="scenes${g.liste.length === 3 ? ' trois' : ''}">${g.liste.map(s =>
       `<button class="${X.amb[p.id] === s.id ? 'on' : ''}" ${act({ type: 'scene', piece: p.id, scene: s.id })}>${esc(s.nom)}</button>`).join('')}</div>`).join('')}</section>`;
 }
 function modes(liste, actif, action) {
@@ -144,11 +153,21 @@ const ECRANS = {
   },
   pieces() {
     const connues = NATURES.map(n => n[0]);
-    return tete('Les pièces', 138) + `<div class="groupes">${NATURES.map(n => {
-      const l = X.etat.pieces.filter(p => (connues.includes(p.nature) ? p.nature : 'autre') === n[0]);
-      return l.length ? `<section><h2>${n[1]}</h2><div class="tuiles" style="grid-template-columns:repeat(${Math.min(3, l.length)},1fr)">${l.map(p =>
-        `<button class="${p.lumiere.etat === 'on' ? 'on' : ''}" ${va('piece', p.id)}>${esc(court(p.nom))}<span>${p.t ? deg(p.t) : ''}${chauffe(p) ? `<i class="feu">${ic('feu', 20, '', 2.2)}</i>` : ''}</span></button>`).join('')}</div></section>` : '';
+    return tete('Les pièces', 134) + `<div class="groupes">${NATURES.map(n => {
+      const l = X.etat.pieces.filter(p => (connues.includes(p.nature) ? p.nature : 'autre') === n[0]), t = l.filter(p => !lumiereSeule(p));
+      return l.length ? `<section><h2>${n[1]}</h2><div class="tuiles" style="grid-template-columns:repeat(${Math.min(3, t.length) || 1},1fr)">${t.map(p =>
+        `<button class="${p.lumiere.etat === 'on' ? 'on' : ''}" ${va('piece', p.id)}>${esc(court(p.nom))}<span>${p.t ? deg(p.t) : ''}${chauffe(p) ? `<i class="feu">${ic('feu', 20, '', 2.2)}</i>` : ''}</span></button>`).join('')}</div>${l.filter(lumiereSeule).map(p =>
+        `<div class="directe"><b>${esc(p.nom)}</b>${p.lumiere.variable ? intensite(p) : '<span class="pousse"></span>'}${interrupteur(p.lumiere.etat === 'on', 'Lumière ' + p.nom, { type: 'piece_lumiere', piece: p.id })}</div>`).join('')}</section>` : '';
     }).join('')}<div class="doux" style="text-align:center;font-size:14px">En jaune : lumière allumée</div></div>`;
+  },
+  lampes(id) {
+    const p = piece(id);
+    if (!p) return ECRANS.accueil();
+    return tete(esc(p.nom), p.lampes.length > 4 ? 126 : 150) + `<section class="bloc lampes${p.lampes.length > 4 ? ' serre' : ''}">${p.lampes.map(l => {
+      const a = { type: 'lampe', piece: p.id, lampe: l.id }, ko = l.ko || l.sans_courant;
+      return `<div><div class="ligne"><h2 class="pousse">${esc(l.nom)}</h2>${ko ? `<span class="doux">${l.sans_courant ? 'Prise coupée' : 'Ne répond pas'}</span>` : interrupteur(l.on, l.nom, a)}</div>
+        ${!ko && l.variable ? curseur(p.id + '/' + l.id, l.on, l.luminosite, l.nom, a) : ''}</div>`;
+    }).join('')}</section>`;
   },
   piece(id) {
     const p = piece(id);
@@ -218,7 +237,7 @@ function rendre() {
   $('#cadre').className = moment() === 'nuit' ? 'nuit' : '';
   const h = ECRANS[X.ecran[0]](X.ecran[1]);
   // On ne touche à la page que si quelque chose a changé : pas de clignotement, pas d'appui perdu.
-  if (h !== X.html) { X.html = h; $('#vue').innerHTML = h; }
+  if (h !== X.html && !X.glisse) { X.html = h; $('#vue').innerHTML = h; }
   if (!$('#veille').hidden) veille();
 }
 function veille() {
@@ -264,13 +283,30 @@ async function meteo() {
   rendre();
 }
 async function visiteurs() { try { X.vis = await lire('/api/visiteurs'); } catch (e) { X.vis = X.vis || {}; } rendre(); }
-async function agir(a, b) {
+// Curseurs : la commande part quand on lève le doigt.
+document.addEventListener('input', e => {
+  const g = e.target;
+  if (!g.dataset || !g.dataset.glisse) return;
+  X.glisse = true; X.touche = Date.now();
+  g.style.setProperty('--v', g.value + '%'); g.parentElement.querySelector('output').textContent = +g.value ? g.value + ' %' : 'Éteint';
+});
+document.addEventListener('change', e => {
+  const g = e.target;
+  if (!g.dataset || !g.dataset.glisse) return;
+  X.glisse = false;
+  const a = JSON.parse(g.dataset.glisse), v = +g.value;
+  X.force[g.dataset.cle] = { v, t: Date.now() + 15000 };
+  if (!v) a.valeur = 'off'; else if (a.type === 'lampe') Object.assign(a, { valeur: 'on', luminosite: v }); else Object.assign(a, { valeur: 'luminosite', pct: v });
+  agir(a, null, g.dataset.cle);
+});
+async function agir(a, b, cle) {
   if (X.attend) return;
   X.attend = a; if (b) b.classList.add('attend');
   try { const r = await lire('/api/action', a); if (r.ok && a.type === 'scene') X.amb[a.piece] = a.scene; else if (a.type === 'piece_lumiere') delete X.amb[a.piece];
     if (!r.ok) message(r.message || 'La commande n’a pas abouti.'); }
   catch (e) { message('La maison ne répond pas. Réessayez dans un instant.'); }
   X.attend = null; X.html = '';
+  if (cle) X.force[cle].t = Date.now() - 2000; else X.force = {};
   await rafraichir(); rendre();
 }
 function eteindre(ouvrir) {
@@ -288,7 +324,7 @@ document.addEventListener('click', e => {
   const d = b.dataset;
   if (d.a) agir(JSON.parse(d.a), b);
   else if (d.va) aller(...d.va.split('/'));
-  else if ('retour' in d) aller(X.ecran[0] === 'piece' ? 'pieces' : 'accueil');
+  else if ('retour' in d) X.ecran[0] === 'lampes' ? aller('piece', X.ecran[1]) : aller(X.ecran[0] === 'piece' ? 'pieces' : 'accueil');
   else if ('eteindre' in d) eteindre(true);
   else if ('non' in d) eteindre(false);
   else if ('oui' in d) { eteindre(false); agir({ type: 'maison_lumiere', valeur: 'off' }); }

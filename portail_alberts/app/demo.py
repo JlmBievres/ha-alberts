@@ -117,6 +117,10 @@ def _iso(h, m):
 
 
 def service(E, dom, nom, data):
+    if isinstance(data["entity_id"], list):
+        for i in data["entity_id"]:
+            service(E, dom, nom, dict(data, entity_id=i))
+        return
     eid = data["entity_id"]
     e = E.setdefault(eid, {"state": None, "attributes": {}})
     if e["state"] == "unavailable":

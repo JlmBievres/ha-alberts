@@ -484,6 +484,36 @@ def _allumer(l, pct=None):
     return basculer(eid, True)
 
 
+def _joignable(l):
+    return etat(l["entite"]) not in INDISPO and not (l.get("alimentation") and etat(l["alimentation"]) != "on")
+
+
+def _groupe(lampes, on, pct=None):
+    """Une seule commande pour toutes les lampes (moins de messages Zigbee), puis contrôle.
+    Une lampe qui n'a pas suivi est relancée une fois. Renvoie les lampes toujours en défaut."""
+    attendu = "on" if on else "off"
+
+    def envoyer(ls):
+        ok = True
+        for dom in sorted({l["entite"].split(".")[0] for l in ls}):
+            d = {"entity_id": [l["entite"] for l in ls if l["entite"].startswith(dom + ".")]}
+            if on and pct is not None and dom == "light":
+                d["brightness_pct"] = max(1, min(100, int(pct)))
+            ok &= service(dom, "turn_on" if on else "turn_off", d)
+        return ok
+
+    if not envoyer(lampes):
+        return lampes
+    for essai in (1, 2):
+        fin = time.time() + 3
+        reste = lampes
+        while reste and time.time() < fin:
+            reste = [l for l in reste if not verifier(l["entite"], attendu, max(0.1, fin - time.time()))]
+        if not reste or essai == 2:
+            return reste
+        envoyer(reste)
+
+
 def action(CFG, q):
     """Toutes les commandes passent ici. On n'accepte que des identifiants décrits dans
     entities.yaml : jamais un identifiant d'entité venu du navigateur. Les prises ne sont
@@ -543,25 +573,22 @@ def action(CFG, q):
     if T == "piece_lumiere":
         if not p or not p.get("lampes"):
             return refuse()
-        val, ok = q.get("valeur"), True
-        if val == "off":
-            for l in p["lampes"]:
-                ok &= basculer(l["entite"], False)
-        elif val == "on":
-            for l in p["lampes"]:
-                ok &= _allumer(l)
-        elif val == "luminosite" and isinstance(q.get("pct"), (int, float)):
-            for l in p["lampes"]:
-                ok &= _allumer(l, q["pct"])
+        val, pct = q.get("valeur"), None
+        L = [l for l in p["lampes"] if _joignable(l)]
+        if not L:
+            return resultat(False, "Aucune lampe ne répond dans cette pièce. Elles sont peut-être coupées à l'interrupteur mural.")
+        if val == "luminosite" and isinstance(q.get("pct"), (int, float)):
+            pct = q["pct"]                       # règle les lampes déjà allumées ; si tout est éteint, allume la pièce
+            L = [l for l in L if etat(l["entite"]) == "on"] or L
         elif val == "ambiance":
             a = next((a for a in CFG.get("ambiances") or [] if a["id"] == q.get("ambiance")), None)
             if not a:
                 return refuse()
-            for l in p["lampes"]:
-                ok &= _allumer(l, a["pct"])
-        else:
+            pct = a["pct"]
+        elif val not in ("on", "off"):
             return refuse()
-        return resultat(ok)
+        ko = _groupe(L, val != "off", pct)
+        return resultat(not ko, f"{', '.join(l['nom'] for l in ko)} : pas de réponse, même après un second essai. Vérifiez l'interrupteur mural.")
 
     if T == "maison_lumiere":
         val = q.get("valeur")

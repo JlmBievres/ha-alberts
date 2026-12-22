@@ -166,19 +166,12 @@ pieces:
       interrupteur: switch.convecteur_refuge
       modele: "Thermor Mozart Digital"
     lampes:
-      - {id: plafond, nom: "Plafond Hue", entite: light.chambre_refuge, alimentation: *hue}
-      - {id: lit, nom: "Lampe du lit", entite: light.lampe_lit_ch_refuge_light}
-      - {id: lampe2, nom: "Lampe 2", entite: light.lampe_2_ch_refuge_light}
-      - {id: lampe3, nom: "Lampe 3", note: "Couleur", entite: light.sourcing_creation_eb_e14_p45_rgbw_light}
-      - {id: bandeau_lit, nom: "Bandeau du lit", entite: light.light_a11_light}
-      - {id: bureau, nom: "Bandeau du bureau", entite: light.strip_bureau_light, alimentation: switch.prise_chauffe_eau_switch_3}
-    scenes:
-      - titre: Scènes
-        liste:
-          - {nom: Lecture, entite: scene.chambre_refuge_lecture}
-          - {nom: Détente, entite: scene.chambre_refuge_detente}
-          - {nom: Lumière naturelle, entite: scene.chambre_refuge_lumiere_naturelle}
-          - {nom: Veilleuse, entite: scene.chambre_refuge_veilleuse}
+      # Lampes Zigbee (ZHA), pas Hue : ni groupe Hue de la pièce, ni scènes ; intensité réglable. Noms du tableau de bord HA.
+      - {id: lit, nom: "Lit", entite: light.lampe_lit_ch_refuge_light}
+      - {id: lampe2, nom: "Entrée 1", entite: light.lampe_2_ch_refuge_light}
+      - {id: lampe3, nom: "Entrée 2", entite: light.sourcing_creation_eb_e14_p45_rgbw_light}
+      - {id: bandeau_lit, nom: "Lit double", entite: light.light_a11_light}
+      - {id: bureau, nom: "Bureau", entite: light.strip_bureau_light, alimentation: switch.prise_chauffe_eau_switch_3}
     conseils:
       - "Le sélecteur du radiateur doit rester sur la position pilotée."
       - "Deux poussoirs commandent aussi l’éclairage : près de la porte et au grand lit."
