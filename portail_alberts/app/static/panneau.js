@@ -25,6 +25,7 @@ const I = {
   suite: 'M9 6l6 6-6 6',
   nuage: 'M7 18a4.500 4.500 0 0 1 .4-9 6.300 6.300 0 0 1 12 2.300A3.500 3.500 0 0 1 18.500 18z',
   eclaircie: 'M8 6.500a3.500 3.500 0 0 1 6-1M9.500 1.500v1M3.500 4.500l.8.800M2 10h1M9 20a3.800 3.800 0 0 1 .3-7.600 5.400 5.400 0 0 1 10.300 2A3 3 0 0 1 19 20z',
+  nuitnuage: 'M21 8.800A5.200 5.200 0 0 1 14.200 2a5.200 5.200 0 0 0-1.700 3.800M9 20a3.800 3.800 0 0 1 .3-7.600 5.400 5.400 0 0 1 10.300 2A3 3 0 0 1 19 20z',
   pluie: 'M7 14a4.200 4.200 0 0 1 .4-8.400 6 6 0 0 1 11.500 2.200A3.200 3.200 0 0 1 18 14zM8 17l-1 3.500M12.500 17l-1 3.500M17 17l-1 3.500',
   neige: 'M7 14a4.200 4.200 0 0 1 .4-8.400 6 6 0 0 1 11.500 2.200A3.200 3.200 0 0 1 18 14zM8 17.500h.01M12 19h.01M16 17.500h.01M9.500 21.500h.01M14.500 21.500h.01',
   brume: 'M4 8h16M6 12h14M4 16h12M8 20h12',
@@ -49,7 +50,9 @@ const NATURES = [
 const CIEL = { sunny: 'soleil', 'clear-night': 'lune', partlycloudy: 'eclaircie', cloudy: 'nuage', rainy: 'pluie', pouring: 'pluie', snowy: 'neige', 'snowy-rainy': 'neige', hail: 'neige', fog: 'brume', lightning: 'orage', 'lightning-rainy': 'orage', windy: 'vent', 'windy-variant': 'vent' };
 const VENTS = ['du nord', 'du nord-est', 'd’est', 'du sud-est', 'du sud', 'du sud-ouest', 'd’ouest', 'du nord-ouest'];
 const rond = t => { const v = parseFloat(String(t).replace(',', '.')); return isNaN(v) ? '—' : (Math.round(v) || 0) + '°'; };
-const ciel = (c, t, w) => CIEL[c] ? ic(CIEL[c], t, '', w || 1.8) : '';
+const ciel = (c, t, w, nuit) => CIEL[c] ? ic(nuit && c === 'partlycloudy' ? 'nuitnuage' : nuit && c === 'sunny' ? 'lune' : CIEL[c], t, '', w || 1.8) : '';
+const DIRS = ['Nord', 'Nord-est', 'Est', 'Sud-est', 'Sud', 'Sud-ouest', 'Ouest', 'Nord-ouest'];
+const duree = h => { const m = Math.round(h * 60); return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const ic = (n, t, c, w) => `<svg width="${t || 22}" height="${t || 22}" viewBox="0 0 24 24" fill="none" stroke="${c || 'currentColor'}" stroke-width="${w || 2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${I[n]}"/></svg>`;
@@ -164,15 +167,17 @@ const ECRANS = {
       ${modes(M.options.map((o, k) => ({ option: o, valeur: M.valeurs[k], libelle: M.libelles[k] })), M.mode && M.valeurs[M.options.indexOf(M.mode)], m => ({ type: 'maison_mode', valeur: m.option }))}</section>` : '') +
       `<section class="bloc"><div class="rads">${r.map(p => `<button ${va('piece', p.id)}><span class="pousse">${esc(p.nom)}</span>${chauffe(p) ? `<i class="feu">${ic('feu', 19, '', 2.2)}</i>` : ''}<span class="m${p.chauffage.dispo ? '' : ' al'}">${p.chauffage.dispo ? esc(p.chauffage.libelle) : 'Ne répond pas'}</span>${ic('suite', 16, '', 2.4)}</button>`).join('')}</div></section>`;
   },
-  meteo() {
+  meteo(onglet) {
     const M = X.met;
     if (!M || !M.jours) return tete('Météo', 138) + `<p class="attente">${M ? 'Météo indisponible pour le moment.' : 'Lecture de la météo…'}</p>`;
     const n = +date({ day: 'numeric' }), S = M.soleil || {}, vig = M.vigilance && !/vert|green|unknown|unavailable/i.test(M.vigilance);
     const vent = M.vent ? `Vent ${M.vent_dir == null ? '' : VENTS[Math.round(M.vent_dir / 45) % 8] + ', '}${esc(M.vent)} km/h` : '';
-    return tete('Météo', 138) + `<div class="mesure petite met"><b>${ciel(M.cond, 46, 1.6)}${deg(M.t)}</b><div><b>${esc(M.cond_txt || '')}</b><br>${vent}${vig ? `<br><span class="al">Vigilance ${esc(M.vigilance.toLowerCase())}</span>` : ''}</div></div>
-      <section class="bloc"><div class="heures">${M.heures.map(x => `<div><span class="doux">${esc(x.h)}</span>${ciel(x.cond, 26)}<b>${rond(x.t)}</b><span class="mm">${parseFloat(String(x.mm).replace(',', '.')) > 0 ? esc(x.mm) + ' mm' : ''}</span></div>`).join('')}</div></section>
-      <section class="bloc"><div class="rads jours">${M.jours.map(j => `<div><b class="pousse">${+j.j.split(' ')[1] === n ? 'Aujourd’hui' : esc(j.j)}</b><span class="mm">${parseFloat(String(j.mm).replace(',', '.')) > 0 ? esc(j.mm) + ' mm' : ''}</span>${ciel(j.cond, 24)}<span class="mi">${deg(j.min)}</span><b class="ma">${deg(j.max)}</b></div>`).join('')}</div></section>
-      ${S.lever ? `<div class="bloc doux" style="text-align:center">Lever du soleil ${esc(S.lever)}, coucher ${esc(S.coucher)}</div>` : ''}`;
+    const h = S.h || {}, nuit = t => h.lever != null && h.coucher != null && (t < h.lever || t > h.coucher), solaire = onglet === 'soleil' && h.lever != null && h.coucher != null && h.midi != null;
+    const haut = tete('Météo', 126) + `<div class="onglets"><button class="${solaire ? '' : 'on'}" aria-pressed="${!solaire}" ${va('meteo')}>Prévisions</button><button class="${solaire ? 'on' : ''}" aria-pressed="${solaire}" ${va('meteo', 'soleil')}>Soleil</button></div>`;
+    if (solaire) return haut + soleilJour(S, h);
+    return haut + `<div class="mesure petite met"><b>${ciel(M.cond, 46, 1.6, nuit(h.maintenant))}${deg(M.t)}</b><div><b>${esc(M.cond_txt || '')}</b><br>${vent}${vig ? `<br><span class="al">Vigilance ${esc(M.vigilance.toLowerCase())}</span>` : ''}</div></div>
+      <section class="bloc"><div class="heures">${M.heures.map(x => `<div><span class="doux">${esc(x.h)}</span>${ciel(x.cond, 26, 0, nuit(parseInt(x.h, 10)))}<b>${rond(x.t)}</b><span class="mm">${parseFloat(String(x.mm).replace(',', '.')) > 0 ? esc(x.mm) + ' mm' : ''}</span></div>`).join('')}</div></section>
+      <section class="bloc"><div class="rads jours">${M.jours.map(j => `<div><b class="pousse">${+j.j.split(' ')[1] === n ? 'Aujourd’hui' : esc(j.j)}</b><span class="mm">${parseFloat(String(j.mm).replace(',', '.')) > 0 ? esc(j.mm) + ' mm' : ''}</span>${ciel(j.cond, 24)}<span class="mi">${deg(j.min)}</span><b class="ma">${deg(j.max)}</b></div>`).join('')}</div></section>`;
   },
   wifi() {
     const v = X.vis, q = s => String(s).replace(/([\\;,:"])/g, '\\$1');
@@ -182,6 +187,23 @@ const ECRANS = {
       <section><h2>2. Ouvrir l’appli de la maison</h2>${qr(location.origin, 'QR code de l’appli', 132)}<div>ou tapez <b>${esc((v.adresse || location.origin).replace(/^http:\/\//, ''))}</b></div></section></div>`);
   },
 };
+// Course du soleil : même calcul que la carte « Soleil aujourd'hui » du portail, dessinée pour le petit écran.
+function soleilJour(S, h) {
+  const d = new Date(Date.now() + X.decal), n = +date({ hour: '2-digit', hourCycle: 'h23' }).replace(/\D/g, '') + d.getUTCMinutes() / 60;
+  const W = 335, hor = 108, w = 2 * Math.PI / 24, c0 = Math.cos(w * (h.midi - h.lever)), K = 88 / (1 - c0);
+  const y = t => { const e = Math.cos(w * (t - h.midi)) - c0; return hor - (e > 0 ? K * e : 42 * e / (1 + c0)); }, x = t => t / 24 * W;
+  const arc = (a, b) => { let p = `M${x(a)} ${hor}`; for (let i = 0; i <= 48; i++) { const t = a + (b - a) * i / 48; p += `L${x(t).toFixed(1)} ${y(t).toFixed(1)}`; } return p + `L${x(b)} ${hor}Z`; };
+  const jour = n > h.lever && n < h.coucher, sx = x(n), sy = y(n), lab = Math.max(20, Math.min(W - 20, jour ? sx + (n > h.midi ? 34 : -34) : sx));
+  const cote = (t, v) => `<div><span class="doux">${t}</span><b>${esc(v || '—')}</b></div>`;
+  return `<div class="cotes deux">${cote('Lever du soleil', S.lever)}${cote('Coucher du soleil', S.coucher)}</div>
+    <svg class="course" width="335" height="156" viewBox="0 0 335 156" role="img" aria-label="Lever à ${esc(S.lever)}, coucher à ${esc(S.coucher)}">
+      <path d="${arc(0, h.lever)}${arc(h.coucher, 24)}" class="n"/><path d="${arc(h.lever, h.coucher)}" class="a"/>${jour ? `<path d="${arc(h.lever, n)}" class="j"/>` : ''}
+      <path d="M0 ${hor}H${W}" class="l"/>${jour ? `<circle cx="${sx}" cy="${sy}" r="17" fill="#FFCB4D" opacity=".35"/><circle cx="${sx}" cy="${sy}" r="10.500" fill="#FFCB4D" stroke="#D99A00" stroke-width="1.500"/>` : `<circle cx="${sx}" cy="${sy}" r="8" class="m"/>`}
+      <text x="${lab}" y="${jour ? Math.max(12, sy - 14) : sy - 14}" text-anchor="middle">${heure()}</text></svg>
+    <div class="cotes trois">${cote('Aube', S.aube)}${cote('Midi solaire', S.midi)}${cote('Crépuscule', S.crepuscule)}</div>
+    <div class="faits">${cote('Durée du jour', duree(h.coucher - h.lever))}${jour ? cote('Coucher dans', duree(h.coucher - n)) : cote('Lever dans', duree((h.lever - n + 24) % 24))}
+      ${cote('Hauteur', S.hauteur == null ? '' : String(Math.round(S.hauteur * 10) / 10).replace('.', ',') + '°')}${cote('Direction', S.azimut == null ? '' : DIRS[Math.round(S.azimut / 45) % 8])}</div>`;
+}
 function qr(txt, nom, t) {
   qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
   const q = qrcode(0, 'M'); q.addData(txt); q.make();

@@ -98,3 +98,16 @@ button.attend { opacity: .55; }
 .jours .mm { font-size: 13px; min-height: 0; }
 .jours .mi, .jours .ma { width: 48px; text-align: right; } .jours .mi { color: var(--doux); }
 .nuit .scene .dehors { background: rgba(255, 255, 255, .13); }
+.onglets { margin: 0 20px 14px; display: flex; background: var(--touche); border-radius: 23px; padding: 4px; }
+.onglets button { flex: 1; height: 40px; border-radius: 20px; font-size: 16px; }
+.onglets button.on { background: var(--bleu); color: #fff; }
+.cotes { display: grid; padding: 4px 20px 0; text-align: center; }
+.cotes.deux { grid-template-columns: 1fr 1fr; } .cotes.trois { grid-template-columns: 1fr 1fr 1fr; }
+.cotes .doux, .faits .doux { display: block; font-size: 14px; margin-bottom: 2px; }
+.cotes b { font-size: 23px; } .faits b { font-size: 19px; }
+.course { margin: 8px 20px 4px; }
+.course .n { fill: #34467C; } .course .a { fill: #CFE2EE; } .course .j { fill: #7DB9DE; } .course .l { stroke: var(--doux); stroke-width: 1.5; }
+.course .m { fill: #EAF1F5; stroke: #7F95A2; stroke-width: 1.5; } .course text { font-size: 14px; font-weight: 600; fill: var(--encre); }
+.nuit .course .n { fill: #3A5B86; } .nuit .course .a { fill: #234A63; } .nuit .course .j { fill: #3E86BF; }
+.faits { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 16px 20px 0; }
+.faits div { background: var(--touche); border-radius: 16px; padding: 10px 14px; }
