@@ -23,6 +23,12 @@ const I = {
   retour: 'M15 6l-6 6 6 6',
   wifi: 'M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.5h.01',
   suite: 'M9 6l6 6-6 6',
+  nuage: 'M7 18a4.500 4.500 0 0 1 .4-9 6.300 6.300 0 0 1 12 2.300A3.500 3.500 0 0 1 18.500 18z',
+  eclaircie: 'M8 6.500a3.500 3.500 0 0 1 6-1M9.500 1.500v1M3.500 4.500l.8.800M2 10h1M9 20a3.800 3.800 0 0 1 .3-7.600 5.400 5.400 0 0 1 10.300 2A3 3 0 0 1 19 20z',
+  pluie: 'M7 14a4.200 4.200 0 0 1 .4-8.400 6 6 0 0 1 11.500 2.200A3.200 3.200 0 0 1 18 14zM8 17l-1 3.500M12.500 17l-1 3.500M17 17l-1 3.500',
+  neige: 'M7 14a4.200 4.200 0 0 1 .4-8.400 6 6 0 0 1 11.500 2.200A3.200 3.200 0 0 1 18 14zM8 17.500h.01M12 19h.01M16 17.500h.01M9.500 21.500h.01M14.500 21.500h.01',
+  brume: 'M4 8h16M6 12h14M4 16h12M8 20h12',
+  orage: 'M7 14a4.200 4.200 0 0 1 .4-8.400 6 6 0 0 1 11.500 2.200A3.200 3.200 0 0 1 18 14M13 11.500l-3 5h4l-2.500 5',
   grille: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z',
   canape: 'M5 11V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v3M3 11a2 2 0 0 1 2 2v2h14v-2a2 2 0 1 1 3 1.700V18a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-3.300A2 2 0 0 1 3 11zM5 19v2M19 19v2',
@@ -40,6 +46,10 @@ const NATURES = [
   ['autre', 'Autres pièces', 'maison', '#56656F', '#EEF1F3', '#D3DCE3'],
 ];
 
+const CIEL = { sunny: 'soleil', 'clear-night': 'lune', partlycloudy: 'eclaircie', cloudy: 'nuage', rainy: 'pluie', pouring: 'pluie', snowy: 'neige', 'snowy-rainy': 'neige', hail: 'neige', fog: 'brume', lightning: 'orage', 'lightning-rainy': 'orage', windy: 'vent', 'windy-variant': 'vent' };
+const VENTS = ['du nord', 'du nord-est', 'd’est', 'du sud-est', 'du sud', 'du sud-ouest', 'd’ouest', 'du nord-ouest'];
+const rond = t => { const v = parseFloat(String(t).replace(',', '.')); return isNaN(v) ? '—' : (Math.round(v) || 0) + '°'; };
+const ciel = (c, t, w) => CIEL[c] ? ic(CIEL[c], t, '', w || 1.8) : '';
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const ic = (n, t, c, w) => `<svg width="${t || 22}" height="${t || 22}" viewBox="0 0 24 24" fill="none" stroke="${c || 'currentColor'}" stroke-width="${w || 2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${I[n]}"/></svg>`;
@@ -124,7 +134,7 @@ const ECRANS = {
     if (portes.length) infos.push(o.length ? `<span class="al">${o.length > 1 ? 'Portes d’entrée ouvertes' : esc(o[0].nom) + ' ouverte'}</span>` : i.length ? '<span class="al">Porte : état inconnu</span>' : 'Portes fermées');
     if (E.eau_chaude && E.eau_chaude.etat === 'coupe') infos.push('<span class="al">Eau chaude coupée</span>');
     const h = infos.length > 2 ? 298 : 318;
-    return `<header class="scene" style="height:${h}px">${paysage(h)}<div class="heure">${heure()}</div><div class="jour">${jour()}</div><div class="dehors"><b>${deg(E.exterieur.t)}</b>dehors</div></header>${horsLigne()}
+    return `<header class="scene" style="height:${h}px">${paysage(h)}<div class="heure">${heure()}</div><div class="jour">${jour()}</div><button class="dehors" aria-label="Dehors ${deg(E.exterieur.t)}. Voir la météo" ${va('meteo')}><b>${ciel(E.exterieur.cond, 26)}${deg(E.exterieur.t)}</b><span>Météo ${ic('suite', 14, '', 2.6)}</span></button></header>${horsLigne()}
       <div class="mesure"><h1 aria-label="${esc(p.nom)}">${deg(p.t)}</h1><div>${infos.join('<br>')}</div></div>
       ${lumieres(p, 'Lumières du ' + esc(p.nom.toLowerCase()))}
       <nav class="barre">${[['grille', 'Pièces', va('pieces')], ['radiateur', 'Chauffage', va('chauffage')], ['wifi', 'WiFi et appli', va('wifi')], ['marche', 'Tout éteindre', 'data-eteindre']].map(b => `<button ${b[2]}>${ic(b[0], 25, '', 1.8)}${b[1]}</button>`).join('')}</nav>`;
@@ -153,6 +163,16 @@ const ECRANS = {
     return tete('Chauffage', 138) + (M ? `<section class="bloc" style="padding-top:4px"><h2>Tous les radiateurs</h2>${M.mixte ? '<span class="doux">Les réglages diffèrent selon les pièces. Un mode choisi ici s’applique partout.</span>' : ''}
       ${modes(M.options.map((o, k) => ({ option: o, valeur: M.valeurs[k], libelle: M.libelles[k] })), M.mode && M.valeurs[M.options.indexOf(M.mode)], m => ({ type: 'maison_mode', valeur: m.option }))}</section>` : '') +
       `<section class="bloc"><div class="rads">${r.map(p => `<button ${va('piece', p.id)}><span class="pousse">${esc(p.nom)}</span>${chauffe(p) ? `<i class="feu">${ic('feu', 19, '', 2.2)}</i>` : ''}<span class="m${p.chauffage.dispo ? '' : ' al'}">${p.chauffage.dispo ? esc(p.chauffage.libelle) : 'Ne répond pas'}</span>${ic('suite', 16, '', 2.4)}</button>`).join('')}</div></section>`;
+  },
+  meteo() {
+    const M = X.met;
+    if (!M || !M.jours) return tete('Météo', 138) + `<p class="attente">${M ? 'Météo indisponible pour le moment.' : 'Lecture de la météo…'}</p>`;
+    const n = +date({ day: 'numeric' }), S = M.soleil || {}, vig = M.vigilance && !/vert|green|unknown|unavailable/i.test(M.vigilance);
+    const vent = M.vent ? `Vent ${M.vent_dir == null ? '' : VENTS[Math.round(M.vent_dir / 45) % 8] + ', '}${esc(M.vent)} km/h` : '';
+    return tete('Météo', 138) + `<div class="mesure petite met"><b>${ciel(M.cond, 46, 1.6)}${deg(M.t)}</b><div><b>${esc(M.cond_txt || '')}</b><br>${vent}${vig ? `<br><span class="al">Vigilance ${esc(M.vigilance.toLowerCase())}</span>` : ''}</div></div>
+      <section class="bloc"><div class="heures">${M.heures.map(x => `<div><span class="doux">${esc(x.h)}</span>${ciel(x.cond, 26)}<b>${rond(x.t)}</b><span class="mm">${parseFloat(String(x.mm).replace(',', '.')) > 0 ? esc(x.mm) + ' mm' : ''}</span></div>`).join('')}</div></section>
+      <section class="bloc"><div class="rads jours">${M.jours.map(j => `<div><b class="pousse">${+j.j.split(' ')[1] === n ? 'Aujourd’hui' : esc(j.j)}</b><span class="mm">${parseFloat(String(j.mm).replace(',', '.')) > 0 ? esc(j.mm) + ' mm' : ''}</span>${ciel(j.cond, 24)}<span class="mi">${deg(j.min)}</span><b class="ma">${deg(j.max)}</b></div>`).join('')}</div></section>
+      ${S.lever ? `<div class="bloc doux" style="text-align:center">Lever du soleil ${esc(S.lever)}, coucher ${esc(S.coucher)}</div>` : ''}`;
   },
   wifi() {
     const v = X.vis, q = s => String(s).replace(/([\\;,:"])/g, '\\$1');
@@ -184,7 +204,7 @@ function veille() {
   // Le bloc se décale chaque minute : évite de marquer l'écran.
   $('#veille').innerHTML = `${paysage(330, { moment: 'nuit', sol: '#0D2233' })}<div style="transform:translate(${m % 5 - 2}vw,${m % 7 - 3}vh)"><b class="h">${h}</b>${jour()}<span class="t">${esc(p.nom)} <b>${deg(p.t)}</b>, dehors <b>${deg(X.etat.exterieur.t)}</b></span></div>`;
 }
-function aller(...e) { X.ecran = e; X.html = ''; rendre(); $('#vue').scrollTop = 0; if (e[0] === 'wifi') visiteurs(); }
+function aller(...e) { X.ecran = e; X.html = ''; rendre(); $('#vue').scrollTop = 0; if (e[0] === 'wifi') visiteurs(); if (e[0] === 'meteo') meteo(); }
 function echelle() {
   const l = innerWidth, h = innerHeight, k = Math.min(l / 375, h / 667), c = $('#cadre').style;
   c.width = l / k + 'px'; c.height = h / k + 'px'; c.transform = `scale(${k})`;
@@ -215,6 +235,11 @@ async function rafraichir() {
   } catch (e) { X.ko++; }
   enCours = false;
   if (!X.attend) rendre();
+}
+async function meteo() {
+  if (X.met && X.met.jours && Date.now() - X.met._t < 600000) return;
+  try { X.met = await lire('/api/meteo'); X.met._t = Date.now(); } catch (e) { X.met = X.met || {}; }
+  rendre();
 }
 async function visiteurs() { try { X.vis = await lire('/api/visiteurs'); } catch (e) { X.vis = X.vis || {}; } rendre(); }
 async function agir(a, b) {

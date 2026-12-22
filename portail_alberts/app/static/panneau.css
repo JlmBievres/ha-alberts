@@ -21,8 +21,9 @@ b { font-weight: 600; }
 .scene > svg.p { position: absolute; left: 0; bottom: 0; }
 .scene .heure { position: absolute; left: 20px; top: 16px; font-size: 62px; line-height: 1; letter-spacing: -2px; font-weight: 600; }
 .scene .jour { position: absolute; left: 21px; top: 81px; font-size: 16px; }
-.scene .dehors { position: absolute; right: 20px; top: 24px; text-align: right; }
-.scene .dehors b { display: block; font-size: 28px; }
+.scene .dehors { position: absolute; right: 12px; top: 16px; padding: 9px 12px 9px 14px; border-radius: 18px; background: rgba(10, 32, 50, .42); color: #fff; font-size: 15px; }
+.scene .dehors b { display: flex; align-items: center; justify-content: flex-end; gap: 7px; font-size: 26px; }
+.scene .dehors span { display: flex; align-items: center; justify-content: flex-end; gap: 3px; margin-top: 3px; }
 .scene .tt { position: absolute; left: 16px; top: 18px; right: 16px; display: flex; align-items: center; gap: 12px; }
 .scene .tt h1 { font-size: 27px; }
 .retour { width: 48px; height: 48px; border-radius: 24px; background: #17364A; color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
@@ -86,3 +87,14 @@ button.attend { opacity: .55; }
 #veille div { position: absolute; left: 0; right: 0; top: 11%; text-align: center; font-size: 5.4vw; }
 #veille .h { display: block; font-size: 29vw; line-height: 1; letter-spacing: -1.2vw; font-weight: 600; }
 #veille .t { display: block; margin-top: 5vw; }
+.met > b { display: flex; align-items: center; gap: 10px; }
+.met div b { font-size: 17px; }
+.heures { display: grid; grid-template-columns: repeat(6, 1fr); background: var(--touche); border-radius: 18px; padding: 11px 4px 9px; }
+.heures div { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.heures .doux { font-size: 13px; } .heures b { font-size: 17px; }
+.mm { color: #1E6A9E; font-size: 12px; min-height: 14px; white-space: nowrap; } .nuit .mm { color: #8CC4EC; }
+.jours > div { min-height: 40px; display: flex; align-items: center; gap: 12px; font-size: 16px; }
+.jours > div + div { box-shadow: 0 -1px 0 rgba(120, 150, 170, .35); }
+.jours .mm { font-size: 13px; min-height: 0; }
+.jours .mi, .jours .ma { width: 48px; text-align: right; } .jours .mi { color: var(--doux); }
+.nuit .scene .dehors { background: rgba(255, 255, 255, .13); }

@@ -1,6 +1,6 @@
 # Applications Home Assistant - Les Alberts
 
-## Portail Les Alberts (0.16.2)
+## Portail Les Alberts (0.17.0)
 Portail voyageurs pour tablette murale et smartphone, sur le réseau local uniquement.
 
 Fonctions :
@@ -13,13 +13,15 @@ Fonctions :
 - **Températures** (0.10) : températures et humidités de toutes les pièces avec
   historique, à partir des statistiques de Home Assistant (sans InfluxDB).
 - **Énergie** : consommation Linky (Enedis) et chauffage électrique, en kWh et en € estimés.
+- **Panneau mural** (0.15) : page `/panneau` dédiée au NSPanel Pro (voir plus bas).
 - **Météo**, **guide** de la maison, **état des prises** (lecture seule).
 
 Les entités suivent `documentation/reference-portail-entites.md` (projet Claude).
 
 Adresses (remplacer `<ip-ha>` par l'IP du Pi Home Assistant actif, ou par son alias local s'il est défini sur la box) :
-- Portail : `http://<ip-ha>:8099`
-- Diagnostic : `http://<ip-ha>:8099/sante`
+- Portail : `http://<ip-ha>` (port 80 choisi dans Configuration > Réseau ; 8099 par défaut)
+- Panneau mural : `http://<ip-ha>/panneau`
+- Diagnostic : `http://<ip-ha>/sante`
 
 ### Options de l'application
 | Option | Rôle | Défaut |
@@ -64,10 +66,16 @@ Informations sensibles (téléphones, WiFi...) : uniquement dans
 Le guide contient des repères `{telephone_proprietaire}` remplacés à l'affichage.
 
 ### Panneau mural (NSPanel Pro 120)
-Page dédiée : `http://<adresse du portail>/panneau` (`?piece=<id>` change la pièce d'accueil).
-Retour à l'accueil après 2 min, veille après 5 min (`RETOUR_S` et `VEILLE_S` dans `panneau.js`).
-QR codes : `wifi_nom`, `wifi_cle` et `portail_adresse` de `secrets.yaml` ; l'adresse encodée est celle
-par laquelle le panneau ouvre la page : l'ouvrir par l'adresse IP. `qrcode.js` : Kazuhiko Arase, licence MIT.
+Page dédiée : `http://<ip-ha>/panneau` (`?piece=<id>` change la pièce d'accueil), à ouvrir par l'adresse IP
+dans un navigateur plein écran (Fully Kiosk Browser).
+- Écrans : accueil (lumières de la pièce), pièces, chauffage, météo, WiFi et appli, veille.
+- Le paysage suit la maison : fenêtres jaunes = lumière allumée, fumée = poêle en marche, ciel selon l'heure
+  du soleil, flocons s'il neige. Couleurs sombres la nuit.
+- Retour à l'accueil après 2 min, veille après 5 min (`RETOUR_S` et `VEILLE_S` dans `panneau.js`).
+- QR codes : `wifi_nom`, `wifi_cle` et `portail_adresse` de `secrets.yaml`. `wifi_nom` doit être le nom exact
+  du réseau, espaces compris (le mettre entre guillemets) ; sinon le téléphone cherche sans fin.
+- La page se recharge seule à chaque nouvelle version. `qrcode.js` : Kazuhiko Arase, licence MIT ;
+  police Figtree : licence OFL 1.1.
 
 ### Tester sans Home Assistant (PI500)
     cd portail_alberts/app && pip install pyyaml --break-system-packages && DEMO=1 python3 app.py

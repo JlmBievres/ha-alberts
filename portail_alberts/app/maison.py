@@ -444,7 +444,7 @@ def analyser(CFG):
                                  "mode": commun, "mixte": len(reels) > 1} if MC else None,
             "exterieur": {"t": fmt(ext) if isinstance(ext, (int, float)) else None, "h": None if hext is None else f"{hext:.0f} %",
                           "gel": None if gel is None else round(gel),
-                          "condition": CONDITIONS.get(etat(M.get("entite")), etat(M.get("entite"))), "lieu": M.get("lieu", "")}}
+                          "condition": CONDITIONS.get(etat(M.get("entite")), etat(M.get("entite"))), "cond": etat(M.get("entite")), "lieu": M.get("lieu", "")}}
 
 
 def prises(CFG):
