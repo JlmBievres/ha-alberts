@@ -123,3 +123,4 @@ button.attend { opacity: .55; }
 .directe .curseur { gap: 6px; } .directe output { width: 42px; font-size: 14px; }
 .lampes { gap: 16px !important; padding-top: 6px; } .lampes > div { display: flex; flex-direction: column; gap: 6px; } .lampes h2 { font-size: 18px; }
 .lampes.serre { gap: 9px !important; padding-top: 0; } .lampes.serre > div { gap: 4px; }
+.bloc .directe { margin-top: 0; }

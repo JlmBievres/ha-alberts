@@ -236,7 +236,7 @@ def _lampes(p):
         br = attr(l["entite"], "brightness")
         modes = attr(l["entite"], "supported_color_modes") or []
         sans_courant = bool(l.get("alimentation")) and etat(l["alimentation"]) != "on"
-        out.append({"id": l["id"], "nom": l["nom"], "note": l.get("note", ""), "groupe": l.get("groupe", ""),
+        out.append({"id": l["id"], "nom": l["nom"], "note": l.get("note", ""), "groupe": l.get("groupe", ""), "a_part": bool(l.get("a_part")),
                     "on": st == "on", "sans_courant": sans_courant,
                     "ko": st in INDISPO and not sans_courant,
                     "variable": l["entite"].startswith("light.") and any(x != "onoff" for x in modes),

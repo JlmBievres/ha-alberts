@@ -72,7 +72,7 @@ pieces:
     porte: {nom: "Porte d’entrée haute", entite: [binary_sensor.ouverture_haut_ouverture, binary_sensor.ouverture_haut_ouverture_2]}
     lampes:
       - {id: plafonnier, nom: "Plafonnier Hue", note: "4 lampes", entite: light.sejour, alimentation: *hue}
-      - {id: entree, nom: "Lumière de l’entrée", entite: light.strip_entree_lumiere}
+      - {id: entree, nom: "Lumière de l’entrée", entite: light.strip_entree_lumiere, a_part: true}   # bandeau Zigbee, hors ambiances Hue : sa propre ligne sur le panneau
     scenes:
       - titre: Scènes
         liste:

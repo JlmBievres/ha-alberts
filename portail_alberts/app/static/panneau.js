@@ -118,6 +118,9 @@ const intensite = p => curseur(p.id, p.lumiere.etat === 'on', p.lumiere.luminosi
 const interrupteur = (on, nom, a) => `<button class="inter" aria-label="${esc(nom)}" aria-pressed="${on}" ${act(Object.assign({ valeur: on ? 'off' : 'on' }, a))}><i></i></button>`;
 // Pièce qui n'a que de la lumière (escalier) : tout se commande depuis la liste des pièces.
 const lumiereSeule = p => !p.t && !p.chauffage && !p.ventilation && !p.porte && !p.infos.length && !p.scenes.length && p.lumiere.etat !== 'none' && p.lumiere.nb_indispo < p.lumiere.nb;
+function ligneDirecte(nom, on, variable, pct, cle, a, ko) {
+  return `<div class="directe"><b>${esc(nom)}</b>${ko ? `<span class="pousse al" style="text-align:right">${ko}</span>` : (variable ? curseur(cle, on, pct, nom, a) : '<span class="pousse"></span>') + interrupteur(on, 'Lumière ' + nom, a)}</div>`;
+}
 function lumieres(p, nom) {
   const L = p.lumiere, on = L.etat === 'on', ko = L.nb_indispo === L.nb;
   if (L.etat === 'none') return `<section class="bloc"><h2>${nom}</h2><span class="doux">Pas de lumière pilotée : utilisez les interrupteurs.</span></section>`;
@@ -125,7 +128,7 @@ function lumieres(p, nom) {
   if (ko) return `<section class="bloc"><h2>${nom}</h2><span class="doux">${X.etat.veille ? 'Maison en veille : les lumières reviendront à la mise en route.' : 'Les lumières ne répondent pas pour le moment.'}</span></section>`;
   return `<section class="bloc"><div class="ligne"><h2 class="pousse">${nom}</h2><button class="inter" aria-label="${nom}" aria-pressed="${on}" ${act({ type: 'piece_lumiere', piece: p.id, valeur: on ? 'off' : 'on' })}><i></i></button></div>
     ${!p.scenes.length && L.variable ? intensite(p) + (L.nb > 1 ? `<button class="lien" ${va('lampes', p.id)}>Régler lampe par lampe ${ic('suite', 16, '', 2.6)}</button>` : '') : ''}${p.scenes.map(g => (p.scenes.length > 1 ? `<span class="doux">${esc(g.titre === 'Scènes' ? 'Pièce' : g.titre)}</span>` : '') + `<div class="scenes${g.liste.length === 3 ? ' trois' : ''}">${g.liste.map(s =>
-      `<button class="${X.amb[p.id] === s.id ? 'on' : ''}" ${act({ type: 'scene', piece: p.id, scene: s.id })}>${esc(s.nom)}</button>`).join('')}</div>`).join('')}</section>`;
+      `<button class="${X.amb[p.id] === s.id ? 'on' : ''}" ${act({ type: 'scene', piece: p.id, scene: s.id })}>${esc(s.nom)}</button>`).join('')}</div>`).join('')}${p.scenes.length ? p.lampes.filter(l => l.a_part).map(l => ligneDirecte(l.nom.replace(/^Lumière de l’(.)/, (m, c) => c.toUpperCase()), l.on, l.variable, l.luminosite, p.id + '/' + l.id, { type: 'lampe', piece: p.id, lampe: l.id }, l.sans_courant ? 'Prise coupée' : l.ko ? 'Ne répond pas' : '')).join('') : ''}</section>`;
 }
 function modes(liste, actif, action) {
   return `<div class="modes">${liste.map(m => {
@@ -145,7 +148,7 @@ const ECRANS = {
     const portes = E.portes || [], o = portes.filter(x => x.etat === 'ouverte'), i = portes.filter(x => x.etat === 'inconnu');
     if (portes.length) infos.push(o.length ? `<span class="al">${o.length > 1 ? 'Portes d’entrée ouvertes' : esc(o[0].nom) + ' ouverte'}</span>` : i.length ? '<span class="al">Porte : état inconnu</span>' : 'Portes fermées');
     if (E.eau_chaude && E.eau_chaude.etat === 'coupe') infos.push('<span class="al">Eau chaude coupée</span>');
-    const h = infos.length > 2 ? 298 : 318;
+    const h = (infos.length > 2 ? 298 : 318) - (p.lampes.some(l => l.a_part) ? 34 : 0);
     return `<header class="scene" style="height:${h}px">${paysage(h)}<div class="heure">${heure()}</div><div class="jour">${jour()}</div><button class="dehors" aria-label="Dehors ${deg(E.exterieur.t)}. Voir la météo" ${va('meteo')}><b>${ciel(E.exterieur.cond, 26)}${deg(E.exterieur.t)}</b><span>Météo ${ic('suite', 14, '', 2.6)}</span></button></header>${horsLigne()}
       <div class="mesure"><h1 aria-label="${esc(p.nom)}">${deg(p.t)}</h1><div>${infos.join('<br>')}</div></div>
       ${lumieres(p, 'Lumières du ' + esc(p.nom.toLowerCase()))}
@@ -157,7 +160,7 @@ const ECRANS = {
       const l = X.etat.pieces.filter(p => (connues.includes(p.nature) ? p.nature : 'autre') === n[0]), t = l.filter(p => !lumiereSeule(p));
       return l.length ? `<section><h2>${n[1]}</h2><div class="tuiles" style="grid-template-columns:repeat(${Math.min(3, t.length) || 1},1fr)">${t.map(p =>
         `<button class="${p.lumiere.etat === 'on' ? 'on' : ''}" ${va('piece', p.id)}>${esc(court(p.nom))}<span>${p.t ? deg(p.t) : ''}${chauffe(p) ? `<i class="feu">${ic('feu', 20, '', 2.2)}</i>` : ''}</span></button>`).join('')}</div>${l.filter(lumiereSeule).map(p =>
-        `<div class="directe"><b>${esc(p.nom)}</b>${p.lumiere.variable ? intensite(p) : '<span class="pousse"></span>'}${interrupteur(p.lumiere.etat === 'on', 'Lumière ' + p.nom, { type: 'piece_lumiere', piece: p.id })}</div>`).join('')}</section>` : '';
+        ligneDirecte(p.nom, p.lumiere.etat === 'on', p.lumiere.variable, p.lumiere.luminosite, p.id, { type: 'piece_lumiere', piece: p.id })).join('')}</section>` : '';
     }).join('')}<div class="doux" style="text-align:center;font-size:14px">En jaune : lumière allumée</div></div>`;
   },
   lampes(id) {
