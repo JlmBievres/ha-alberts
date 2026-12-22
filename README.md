@@ -1,6 +1,6 @@
 # Applications Home Assistant - Les Alberts
 
-## Portail Les Alberts (0.14.0)
+## Portail Les Alberts (0.15.0)
 Portail voyageurs pour tablette murale et smartphone, sur le réseau local uniquement.
 
 Fonctions :
@@ -62,6 +62,12 @@ Le guide n'est PAS dans ce dépôt public. Il vit dans un dépôt GitHub privé
 Informations sensibles (téléphones, WiFi...) : uniquement dans
 `/addon_configs/<id>_portail_alberts/secrets.yaml`, jamais dans un dépôt.
 Le guide contient des repères `{telephone_proprietaire}` remplacés à l'affichage.
+
+### Panneau mural (NSPanel Pro 120)
+Page dédiée : `http://<adresse du portail>/panneau` (`?piece=<id>` change la pièce d'accueil).
+Retour à l'accueil après 2 min, veille après 5 min (`RETOUR_S` et `VEILLE_S` dans `panneau.js`).
+QR codes : `wifi_nom`, `wifi_cle` et `portail_adresse` de `secrets.yaml` ; l'adresse encodée est celle
+par laquelle le panneau ouvre la page : l'ouvrir par l'adresse IP. `qrcode.js` : Kazuhiko Arase, licence MIT.
 
 ### Tester sans Home Assistant (PI500)
     cd portail_alberts/app && pip install pyyaml --break-system-packages && DEMO=1 python3 app.py

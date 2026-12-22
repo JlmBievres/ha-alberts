@@ -20,7 +20,7 @@ import maison
 import energie
 import temperatures
 
-VERSION = "0.14.0"
+VERSION = "0.15.0"
 ICI = Path(__file__).parent
 STATIC = ICI / "static"
 maison.DEMO = os.environ.get("DEMO") == "1"
@@ -82,6 +82,8 @@ class Handler(BaseHTTPRequestHandler):
         chemin, q = u.path, {k: v[0] for k, v in parse_qs(u.query).items()}
         if chemin in ("/", "/index.html"):
             return self._fichier(STATIC / "index.html")
+        if chemin.rstrip("/") == "/panneau":          # écran mural (NSPanel Pro) : page autonome
+            return self._fichier(STATIC / "panneau.html")
         if chemin.startswith("/static/"):
             f = (STATIC / chemin[len("/static/"):]).resolve()
             if STATIC.resolve() not in f.parents:
@@ -123,6 +125,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json_calcul(lambda: temperatures.resume(CFG, q.get("piece", "")))
         if chemin == "/api/guide":
             return self._json_calcul(guide.charger)
+        if chemin == "/api/visiteurs":
+            return self._json_calcul(lambda: guide.visiteurs(maison.DEMO))
         if chemin == "/sante":
             ok = maison.lire_etats()
             ids = maison.entites(CFG)
