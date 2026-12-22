@@ -58,7 +58,7 @@ def _remplacer(x, S):
 def visiteurs(demo=False):
     """WiFi et adresse du portail pour les QR codes du panneau mural (mêmes valeurs que la fiche WiFi du guide)."""
     if demo:
-        return {"wifi_nom": "Exemple", "wifi_cle": "exemple;de:cle", "adresse": "http://chezmartin.home"}
+        return {"wifi_nom": "Exemple", "wifi_cle": "Exemple;de:cle1234", "adresse": "http://chezmartin.home"}
     S = _secrets()
     adresse = str(S.get("portail_adresse") or "").split()
     return {"wifi_nom": str(S.get("wifi_nom") or ""), "wifi_cle": str(S.get("wifi_cle") or ""), "adresse": adresse[0] if adresse else ""}

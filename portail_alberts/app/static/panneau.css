@@ -62,9 +62,13 @@ h2 { font-size: 20px; }
 .rads button { min-height: 40px; display: flex; align-items: center; gap: 8px; text-align: left; font-size: 16px; }
 .rads .m { font-weight: 500; color: var(--doux); }
 .rads button + button { box-shadow: 0 -1px 0 rgba(120, 150, 170, .35); }
-.qrs { flex: 1 0 auto !important; padding: 0 20px 18px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
+.qrs { flex: 1 0 auto !important; padding: 0 20px 14px; display: flex; flex-direction: column; gap: 10px; }
 .qrs section { flex: 1; background: #fff; color: #17364A; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 10px; }
-.qrs h2 { font-size: 19px; }
+.qrs h2 { font-size: 18px; }
+.qrs section { flex: 1 0 auto; }
+.qrs .cle { font-size: 21px; margin-top: 3px; user-select: text; -webkit-user-select: text; }
+.qrs .cle span { font-size: 15px; }
+.qrs button { height: 40px; margin-top: 4px; padding: 0 16px; font-size: 14px; color: #1D5C8F; }
 button:active { filter: brightness(.9); }
 button.attend { opacity: .55; }
 .hors { background: #A3400F; color: #fff; padding: 9px 20px; font-weight: 600; }
