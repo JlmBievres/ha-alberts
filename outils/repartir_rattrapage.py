@@ -8,7 +8,8 @@
 Seules les statistiques horaires situées entre le début du blocage et le saut sont réécrites :
 le saut et tout ce qui le suit gardent leur cumul, donc aucun kWh n'est perdu.
 Les valeurs réparties sont des estimations : elles suivent, heure par heure, les radiateurs dont la mesure
-fonctionnait, sans jamais dépasser la consommation Linky du jour.
+fonctionnait, plus les pics horaires du Linky les jours où ces radiateurs étaient à l'arrêt (essais de commande),
+sans jamais dépasser la consommation Linky du jour.
 Demande un jeton d'accès longue durée d'un compte administrateur (saisi à l'écran, jamais enregistré).
 """
 import base64, getpass, json, os, socket, struct, sys, time
@@ -23,6 +24,7 @@ RECHERCHE = datetime(2026, 12, 19, tzinfo=PARIS), datetime(2026, 12, 23, tzinfo=
 DEBUT_MAX = datetime(2026, 11, 1, tzinfo=PARIS)
 SAUT_MIN = 4.0        # kWh en une heure : impossible pour un seul radiateur
 FIGE = 0.02           # kWh en une heure : en dessous, le compteur est considéré comme figé
+PIC = 0.3            # kWh en une heure au-dessus du fond du jour : essai de radiateur probable
 DOSSIER = "/share" if os.path.isdir("/share") else "."
 
 
@@ -148,6 +150,25 @@ def analyser(ha):
                 for x in H[i]:
                     if (x.get("change") or 0) >= FIGE:
                         poids[x["start"]] = poids.get(x["start"], 0) + x["change"]
+        # essais de commande maison vide : pics du Linky horaire, les jours où les radiateurs sains n'ont pas chauffé
+        horaire, sain = {}, {}
+        for x in lire(ha, linky[:1], min(c["depuis"] for c in corr), RECHERCHE[1])[linky[0]]:
+            horaire.setdefault(quand(x).date(), []).append(x)
+        for h, p in poids.items():
+            j = quand({"start": h}).date()
+            sain[j] = sain.get(j, 0) + p
+        sans = [j for j in sorted(horaire) if len(horaire[j]) < 20]
+        if sans:
+            print(f"Linky sans détail horaire avant le {max(sans) + timedelta(days=1):%d/%m} : pas de recherche de pics sur ces jours.")
+        for j, xs in sorted(horaire.items()):
+            if len(xs) < 20 or sain.get(j, 0) >= 1:
+                continue
+            fond = sorted(x.get("change") or 0 for x in xs)[len(xs) // 2]
+            for x in xs:
+                e = (x.get("change") or 0) - fond
+                if e >= PIC:
+                    poids[x["start"]] = poids.get(x["start"], 0) + e
+                    print(f"Pic Linky le {quand(x):%d/%m à %Hh} : {e:.1f} kWh au-dessus du fond, compté comme essai de radiateur")
         partager(corr, place, poids)
     return corr, L, deja
 
