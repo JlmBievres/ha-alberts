@@ -7,7 +7,8 @@
 
 Seules les statistiques horaires situées entre le début du blocage et le saut sont réécrites :
 le saut et tout ce qui le suit gardent leur cumul, donc aucun kWh n'est perdu.
-Les valeurs réparties sont des estimations, proportionnelles à la consommation Linky disponible.
+Les valeurs réparties sont des estimations : elles suivent, heure par heure, les radiateurs dont la mesure
+fonctionnait, sans jamais dépasser la consommation Linky du jour.
 Demande un jeton d'accès longue durée d'un compte administrateur (saisi à l'écran, jamais enregistré).
 """
 import base64, getpass, json, os, socket, struct, sys, time
@@ -140,42 +141,44 @@ def analyser(ha):
     for c in corr:
         deja[c["saut"].date()] -= c["kwh"]
     if corr:
-        d0 = min(c["depuis"] for c in corr).date()
-        place = {j: max(0, L[j] - deja.get(j, 0)) for j in L if d0 <= j <= max(c["saut"] for c in corr).date()}
-        talon = min(place.values(), default=0)          # consommation de fond de la maison (jour le plus calme)
-        if not partager(corr, {j: v - talon for j, v in place.items()}) and not partager(corr, place):
-            raise RuntimeError("le Linky ne laisse pas assez de place pour répartir ces kWh : rien n'est proposé")
+        place = {j: max(0, L[j] - deja.get(j, 0)) for j in L}
+        malades, poids = {c["id"] for c in corr}, {}
+        for i in rads:
+            if i not in malades:
+                for x in H[i]:
+                    if (x.get("change") or 0) >= FIGE:
+                        poids[x["start"]] = poids.get(x["start"], 0) + x["change"]
+        partager(corr, place, poids)
     return corr, L, deja
 
 
-def partager(corr, place):
-    """Répartition par petits pas, proportionnelle à la place restante, sans jamais la dépasser."""
+def partager(corr, place, poids):
+    """Répartition par petits pas selon l'usage des radiateurs sains, tant qu'il reste de la place sous le Linky du jour."""
     reste, pas = dict(place), 400
     for c in corr:
-        c["jours"] = {}
-        c["possibles"] = {quand(x).date() for x in c["lignes"]} & set(place)
+        c["heures"] = {x["start"]: 0 for x in c["lignes"]}
     for _ in range(pas):
         for c in corr:
-            t = sum(reste[j] for j in c["possibles"])
             q = c["kwh"] / pas
-            if t < q:
-                return False
-            for j in c["possibles"]:
-                v = q * reste[j] / t
-                c["jours"][j] = c["jours"].get(j, 0) + v
-                reste[j] -= v
-    return True
+            ok = {h: poids[h] for h in c["heures"] if h in poids and reste.get(quand({"start": h}).date(), 0) > q}
+            t = sum(ok.values())
+            if not t:
+                raise RuntimeError("pas assez de place sous le Linky pour répartir ces kWh : rien n'est proposé")
+            for h, p in ok.items():
+                c["heures"][h] += q * p / t
+                reste[quand({"start": h}).date()] -= q * p / t
+    for c in corr:
+        c["jours"] = {}
+        for h, v in c["heures"].items():
+            j = quand({"start": h}).date()
+            c["jours"][j] = c["jours"].get(j, 0) + v
 
 
 def nouvelles(c):
-    """Nouveaux cumuls des heures de blocage : la part de chaque jour est étalée sur ses heures."""
-    nb = {}
-    for x in c["lignes"]:
-        nb[quand(x).date()] = nb.get(quand(x).date(), 0) + 1
+    """Nouveaux cumuls des heures de blocage."""
     ajout, out = 0, []
     for x in c["lignes"]:
-        j = quand(x).date()
-        ajout += c["jours"].get(j, 0) / nb[j]
+        ajout += c["heures"][x["start"]]
         out.append(dict(x, sum=x["sum"] + ajout))
     return out
 
@@ -207,12 +210,12 @@ def main():
     print()
     for c in corr:
         print(f"{c['nom']} : {c['kwh']:.1f} kWh, figé du {c['depuis']:%d/%m %Hh} au {c['saut']:%d/%m %Hh}")
-    print("\nJour   Linky  avant  après   (chauffage, kWh)")
+    print("\nJour   Linky  avant  après   (chauffage, kWh) | détail ajouté : " + ", ".join(c["nom"] for c in corr))
     for j in sorted(L):
         a = sum(c["jours"].get(j, 0) for c in corr)
         saut = sum(c["kwh"] for c in corr if c["saut"].date() == j)
-        if a or saut:
-            print(f"{j:%d/%m}  {L[j]:6.1f} {deja.get(j, 0) + saut:6.1f} {deja.get(j, 0) + a:6.1f}")
+        if a >= 0.05 or saut:
+            print(f"{j:%d/%m}  {L[j]:6.1f} {deja.get(j, 0) + saut:6.1f} {deja.get(j, 0) + a:6.1f}   | " + " ".join(f"{c['jours'].get(j, 0):5.1f}" for c in corr))
     print(f"\nTotal déplacé : {sum(c['kwh'] for c in corr):.1f} kWh, aucun perdu.")
     if mode == "apercu":
         return print("Aperçu seulement : rien n'a été modifié.")
