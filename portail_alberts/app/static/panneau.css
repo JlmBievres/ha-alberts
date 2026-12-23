@@ -85,6 +85,7 @@ button.attend { opacity: .55; }
 #veille { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: #0A1826; color: #E3ECF1; overflow: hidden; }
 #veille svg { position: absolute; left: 0; bottom: 0; width: 100%; height: auto; }
 #veille div { position: absolute; left: 0; right: 0; top: 11%; text-align: center; font-size: 5.4vw; }
+#veille .clair { color: #fff; }
 #veille .h { display: block; font-size: 29vw; line-height: 1; letter-spacing: -1.2vw; font-weight: 600; }
 #veille .t { display: block; margin-top: 5vw; }
 .met > b { display: flex; align-items: center; gap: 10px; }

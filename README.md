@@ -1,6 +1,6 @@
 # Applications Home Assistant - Les Alberts
 
-## Portail Les Alberts (0.18.2)
+## Portail Les Alberts (0.18.3)
 Portail voyageurs pour tablette murale et smartphone, sur le réseau local uniquement.
 
 Fonctions :
@@ -71,6 +71,7 @@ dans un navigateur plein écran (Fully Kiosk Browser).
 - Écrans : accueil (lumières de la pièce), pièces, chauffage, météo, WiFi et appli, veille.
 - Le paysage suit la maison : fenêtres jaunes = lumière allumée, fumée = poêle en marche, ciel selon l'heure
   du soleil, flocons s'il neige. Couleurs sombres la nuit.
+- Veille : le paysage suit l'heure du soleil (aube, jour, soir) ; sombre seulement la nuit (0.18.3).
 - Retour à l'accueil après 2 min, veille après 5 min (`RETOUR_S` et `VEILLE_S` dans `panneau.js`).
 - QR codes : `wifi_nom`, `wifi_cle` et `portail_adresse` de `secrets.yaml`. `wifi_nom` doit être le nom exact
   du réseau, espaces compris (le mettre entre guillemets) ; sinon le téléphone cherche sans fin.

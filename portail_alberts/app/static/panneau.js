@@ -100,7 +100,7 @@ function paysage(h, o) {
     <g transform="translate(66 14)"><path d="M-70 206L-36 168L0 200L38 176L66 192L112 128L139 158L170 104L206 146L231 132L268 178L300 156L340 196L375 176V330H-70Z" fill="${c[3]}"/><path d="M170 104L206 146L195 150L184 138L174 152L160 134L148 144ZM112 128L139 158L126 160L114 148L102 160L94 153Z" fill="${o.titre ? c[3] : c[4]}"/></g>
     <path d="M0 240L46 214L92 236L150 196L204 232L252 206L312 238L375 212V330H0Z" fill="${c[5]}"/><path d="M0 272C60 240 130 262 190 252S310 232 375 250V330H0Z" fill="${pente}"/>
     <path d="M22 284l11-34 11 34zM40 290l9-28 9 28zM4 292l9-26 9 26z${o.titre ? '' : 'M330 276l12-38 12 38zM350 284l10-30 10 30zM312 284l9-26 9 26z'}" fill="${c[7]}"/>
-    <path d="M0 296C80 272 160 290 230 282S330 276 375 286V331H0Z" fill="${o.sol || 'var(--sol)'}"/>
+    <path d="M0 296C80 272 160 290 230 282S330 276 375 286V331H0Z" fill="${o.sol || (o.veille && !neige ? { jour: '#A9C795', aube: '#A5B596', soir: '#8C9882' }[m] : 'var(--sol)')}"/>
     <g${o.titre ? ' transform="translate(92 2)"' : ''}><path d="M205 254h62v36h-62z" fill="${nuit ? '#4A2E1C' : '#7A4A2B'}"/><path d="M205 276h62v14h-62z" fill="${nuit ? '#5B6670' : '#D8D3CB'}"/><path d="M250 228h8v17l-8-6z" fill="#5C5A58"/><path d="M196 257l40-27 40 27-4 5-36-24-36 24z" fill="${toit}"/>
     <path d="M214 260h13v11h-13zM245 260h13v11h-13z" fill="${lum ? '#FFCB4D' : nuit ? '#1B2B38' : '#33505F'}"/><path d="M231 274h11v16h-11z" fill="#3E2616"/>
     ${fume ? `<path d="M254 222c-7-9 8-12 1-23s9-14 3-27" fill="none" stroke="${nuit ? '#A9BFCC' : '#fff'}" stroke-width="6" stroke-linecap="round" opacity=".8"/>` : ''}</g><g fill="#fff" opacity=".9">${flocons}</g></svg>`;
@@ -244,9 +244,11 @@ function rendre() {
   if (!$('#veille').hidden) veille();
 }
 function veille() {
-  const p = piece(ACCUEIL) || X.etat.pieces[0], h = heure(), m = +h.slice(-2);
+  const p = piece(ACCUEIL) || X.etat.pieces[0], h = heure(), m = +h.slice(-2), q = moment(), nuit = q === 'nuit';
+  // La nuit, écran sombre ; le jour, le ciel du moment (aube, jour, soir), dans la teinte du haut du paysage.
+  $('#veille').style.background = nuit ? '' : PALETTES[q][0];
   // Le bloc se décale chaque minute : évite de marquer l'écran.
-  $('#veille').innerHTML = `${paysage(330, { moment: 'nuit', sol: '#0D2233' })}<div style="transform:translate(${m % 5 - 2}vw,${m % 7 - 3}vh)"><b class="h">${h}</b>${jour()}<span class="t">${esc(p.nom)} <b>${deg(p.t)}</b>, dehors <b>${deg(X.etat.exterieur.t)}</b></span></div>`;
+  $('#veille').innerHTML = `${paysage(nuit ? 330 : 400, nuit ? { moment: q, sol: '#0D2233' } : { moment: q, veille: true })}<div${nuit ? '' : ' class="clair"'} style="transform:translate(${m % 5 - 2}vw,${m % 7 - 3}vh)"><b class="h">${h}</b>${jour()}<span class="t">${esc(p.nom)} <b>${deg(p.t)}</b>, dehors <b>${deg(X.etat.exterieur.t)}</b></span></div>`;
 }
 function aller(...e) { X.ecran = e; X.html = ''; rendre(); $('#vue').scrollTop = 0; if (e[0] === 'wifi') visiteurs(); if (e[0] === 'meteo') meteo(); }
 function echelle() {
