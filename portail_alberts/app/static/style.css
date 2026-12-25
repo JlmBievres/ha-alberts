@@ -573,23 +573,58 @@ a.tuile-t:hover{border-color:var(--bleu)}
 @media (max-width:899px){.natures{gap:12px}.nat-cartes{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* ---------- une question sur la maison ? */
-.question{background:#fff;border:1px solid #D3DCE3;border-radius:12px;box-shadow:0 1px 3px rgba(34,48,58,.07);padding:14px 16px;display:flex;flex-direction:column;gap:10px}
-.question h2{font-size:19px;font-weight:800}
-.question form{display:flex;gap:8px;margin:0}
-.question input{flex:1;min-width:0;height:54px;border:2px solid #6B7A88;border-radius:10px;padding:0 14px;font-size:17px;background:#fff}
-.question input::placeholder{color:#56656F;opacity:1}
-.question .envoyer{width:54px;height:54px;flex:0 0 54px;border:0;border-radius:10px;background:var(--ok);color:#fff;display:flex;align-items:center;justify-content:center}
-.question .envoyer:disabled{opacity:.5}
-.reponse{background:var(--fond);border-radius:10px;padding:14px 16px;font-size:17px;line-height:1.5;display:flex;flex-direction:column;align-items:flex-start;gap:12px;max-width:820px}
+.q-ouvrir{width:100%;border:0;border-radius:14px;background:#1D4F3B;color:#fff;padding:14px 18px;display:flex;align-items:center;gap:16px;text-align:left;min-height:84px;box-shadow:0 2px 6px rgba(15,59,44,.25)}
+.q-ouvrir:hover{background:#173F2F}
+.q-ouvrir svg{flex:0 0 auto}
+.q-txt{flex:1;min-width:0}
+.q-txt b{display:block;font-size:21px;font-weight:800;line-height:1.2}
+.q-txt small{display:block;font-size:15px;font-weight:600;color:#D5E8DE;margin-top:3px}
+.q-rond{width:52px;height:52px;flex:0 0 auto;border-radius:50%;background:#F8C81E;display:flex;align-items:center;justify-content:center}
+#q-fenetre{border:0;padding:0;margin:auto;width:min(680px,calc(100vw - 48px));max-width:none;height:min(760px,calc(var(--vh,100vh) - 48px));max-height:none;border-radius:18px;background:#EDF2F0;color:var(--encre);overflow:hidden;box-shadow:0 20px 60px rgba(10,34,26,.4)}
+#q-fenetre[open]{display:flex;flex-direction:column}
+#q-fenetre::backdrop{background:rgba(12,30,24,.6)}
+#q-fenetre header{background:#1D4F3B;color:#fff;padding:12px 12px 12px 18px;display:flex;align-items:center;gap:12px}
+#q-fenetre header .q-rond{width:40px;height:40px}
+#q-fenetre h2{flex:1;font-size:20px;font-weight:800}
+.q-fermer{width:48px;height:48px;border:0;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;display:flex;align-items:center;justify-content:center}
+#q-fenetre header :focus-visible{outline-color:#F8C81E}
+.q-fil{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:18px;display:flex;flex-direction:column;gap:12px;outline:0}
+.q-accueil{display:flex;flex-direction:column;gap:8px}
+.q-accueil p{font-size:16px;font-weight:700;color:#3E4C56}
+.q-accueil button{border:0;border-radius:12px;background:#fff;min-height:56px;padding:10px 16px;display:flex;align-items:center;gap:14px;text-align:left;font-size:17px;font-weight:700}
+.q-accueil button:hover{background:#E1EEE7}
+.q-accueil svg{flex:0 0 auto}
+.q-moi{align-self:flex-end;max-width:85%;background:#1D4F3B;color:#fff;border-radius:16px 16px 4px 16px;padding:10px 16px;font-size:17px;font-weight:600;overflow-wrap:anywhere}
+.reponse{align-self:flex-start;max-width:94%;background:#fff;border-radius:16px 16px 16px 4px;padding:14px 18px;font-size:17px;line-height:1.5;display:flex;flex-direction:column;align-items:flex-start;gap:12px}
 .reponse p{white-space:pre-line;overflow-wrap:anywhere}
-.reponse .bouton{white-space:normal}
+.reponse .bouton{white-space:normal;text-align:left}
 .reponse.urgente{background:#FBE9E7;color:#5F120C;font-weight:700}
 .bouton.rouge{background:var(--rouge);border-color:var(--rouge);color:#fff}
 .reponse .lien{border:0;background:none;padding:10px 0;min-height:44px;font-size:15px;font-weight:700;text-decoration:underline;text-align:left}
-.question .mention{font-size:13px;color:var(--doux)}
+.points{display:flex;gap:6px;padding:8px 2px}
+.points i{width:9px;height:9px;border-radius:50%;background:#2F6B4F;animation:q-point 1.2s infinite ease-in-out}
+.points i:nth-child(2){animation-delay:.15s}.points i:nth-child(3){animation-delay:.3s}
+@keyframes q-point{0%,60%,100%{opacity:.3}30%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.points i{animation:none;opacity:.7}}
+#f-question{background:#fff;padding:12px 16px calc(12px + env(safe-area-inset-bottom));margin:0;display:flex;flex-direction:column;gap:8px}
+.q-saisie{display:flex;gap:8px}
+#question{flex:1;min-width:0;height:54px;border:2px solid #6B7A88;border-radius:12px;padding:0 16px;font-size:17px;background:#fff}
+#question:focus{outline:0;border-color:#1D4F3B;box-shadow:0 0 0 3px #CFE5DA}
+#question::placeholder{color:#56656F;opacity:1}
+.envoyer{width:54px;height:54px;flex:0 0 54px;border:0;border-radius:12px;background:#1D4F3B;color:#fff;display:flex;align-items:center;justify-content:center}
+.envoyer:disabled{opacity:.5}
+.mention{font-size:13px;line-height:1.35;color:var(--doux)}
 .faits{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:15px;font-weight:700;color:#1D4A36}
 .faits li{display:flex;gap:8px;align-items:center}
 .faits svg{flex:0 0 auto}
-.a-confirmer{border:2px solid var(--ok);border-radius:10px;background:#fff;padding:14px;display:flex;flex-direction:column;gap:12px;align-self:stretch;max-width:520px}
-.a-confirmer .bouton{flex:1;min-height:50px;font-size:17px}
+.a-confirmer{border:2px solid var(--ok);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px;align-self:stretch}
+.a-confirmer:not(:has(button)){border:0;padding:0}
+.a-confirmer .bouton{flex:1;min-height:50px;font-size:17px;justify-content:center}
 .bouton.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+@media (max-width:640px){
+  .q-ouvrir{padding:12px 14px;gap:12px}.q-rond{width:46px;height:46px}.q-txt b{font-size:17.5px;letter-spacing:-.01em;text-wrap:balance}.q-txt small{font-size:14px}
+  #q-fenetre{position:fixed;inset:var(--vt,0) 0 auto 0;margin:0;width:100vw;height:var(--vh,100dvh);border-radius:0}
+  .q-fil{padding:14px}
+  #q-fenetre h2{font-size:18px;letter-spacing:-.01em}
+  #q-fenetre header{padding-left:14px;gap:10px}
+}

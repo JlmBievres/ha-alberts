@@ -56,6 +56,8 @@ const P = {
   pause: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM10 9v6M14 9v6',
   feu: 'M12 3c.8 3.2 5 5.4 5 10.2A5 5 0 0 1 7 13.2c0-2 1-3.2 2-4.2.2 1.5 1 2.3 1.8 2.5C11.4 8.8 10.8 6 12 3z',
   envoyer: 'M12 19V5M6 11l6-6 6 6',
+  bulle: 'M4 5h16v11h-9l-5 4v-4H4zM8.500 9h7M8.500 12h4.500',
+  croix: 'M6 6l12 12M18 6L6 18',
   info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8h.01',
 };
 const ic = (n, t = 22, c = 'currentColor', w = 2) =>
@@ -181,8 +183,6 @@ const STATIQUES = new Set(['energie', 'guide', 'depannage', 'meteo', 'temperatur
 async function rendre(nouvelle = true, force = false) {
   const { r, a, b } = route();
   if (!nouvelle && !force && STATIQUES.has(r)) return;
-  // On ne redessine pas pendant la saisie ou la dictée : le clavier se fermerait et le texte serait perdu
-  if (!nouvelle && document.activeElement?.id === 'question') return;
   menu(r);
   const v = VUES[r] || accueil;
   if (!S.etat && !STATIQUES.has(r)) {
@@ -221,52 +221,108 @@ function inter(on, label, a, taille = '') {
 }
 
 // ------------------------------------------------------------------ une question sur la maison ?
-// Une zone de texte, la réponse dessous. La dictée se fait avec le micro du clavier du téléphone.
-S.dem = { q: '', rep: null, attente: false };
+// Sur l'accueil, un bouton ; il ouvre une fenêtre avec le fil des questions et la zone de saisie.
+// La dictée se fait avec le micro du clavier. La fenêtre vit hors de #vue : l'actualisation de la page ne la touche pas.
+S.dem = { suite: null, attente: false, fermee: 0 };
+const EXEMPLES = [['depart', 'Je pars, je dois faire quoi ?'], ['flamme', 'Le poêle est arrêté et j’ai froid'], ['wifi', 'Quel est le code WiFi ?'], ['goutte', 'Je n’ai pas d’eau chaude']];
 function zoneQuestion() {
   if (!S.etat.demander) return '';
-  const D = S.dem, R = D.rep;
-  const liens = (R?.liens || []).map(l => `<a class="bouton" href="#/${l.genre === 'depannage' ? 'depannage' : 'guide'}/${encodeURIComponent(l.id)}">${esc(l.titre)}</a>`).join('');
-  const urgent = R?.genre === 'urgence';
+  return `<button class="q-ouvrir" data-dem="ouvrir" aria-haspopup="dialog"><span class="q-rond">${ic('bulle', 28, '#0F3B2C', 2.2)}</span>
+    <span class="q-txt"><b>Une question sur la maison&nbsp;?</b><small>Écrivez ou dictez votre demande</small></span>${ic('suite', 24, 'currentColor', 2.6)}</button>`;
+}
+function fenetreQuestion() {
+  let d = $('#q-fenetre');
+  if (d) return d;
+  d = document.createElement('dialog');
+  d.id = 'q-fenetre'; d.setAttribute('aria-labelledby', 'q-titre');
+  d.innerHTML = `<header><span class="q-rond">${ic('bulle', 22, '#0F3B2C', 2.2)}</span><h2 id="q-titre">Une question sur la maison&nbsp;?</h2>
+      <button class="q-fermer" data-dem="fermer" aria-label="Fermer">${ic('croix', 22, 'currentColor', 2.6)}</button></header>
+    <div class="q-fil" role="log" aria-live="polite" tabindex="-1"></div>
+    <form id="f-question"><div class="q-saisie"><input id="question" type="text" maxlength="400" autocomplete="off" enterkeyhint="send" aria-label="Votre question" placeholder="Écrivez ou dictez…">
+      <button class="envoyer" aria-label="Envoyer la question">${ic('envoyer', 24, 'currentColor', 2.6)}</button></div>
+      <p class="mention">Pour dicter, touchez le micro de votre clavier. Réponses d’une IA en ligne (Mistral), qui peut se tromper : n’écrivez rien de personnel.</p></form>`;
+  document.body.appendChild(d);
+  d.addEventListener('cancel', e => { e.preventDefault(); fermerQuestion(); });
+  d.addEventListener('close', () => { S.dem.fermee = Date.now(); });
+  d.addEventListener('mousedown', e => { if (e.target === d) fermerQuestion(); });
+  // Le clavier du téléphone réduit la partie visible : la fenêtre s'y ajuste, la saisie reste au-dessus
+  const vv = window.visualViewport, ajuster = () => { d.style.setProperty('--vh', vv.height + 'px'); d.style.setProperty('--vt', vv.offsetTop + 'px'); };
+  if (vv) { vv.addEventListener('resize', ajuster); vv.addEventListener('scroll', ajuster); ajuster(); }
+  viderFil();
+  return d;
+}
+function viderFil() {
+  Object.assign(S.dem, { suite: null });
+  $('.q-fil').innerHTML = `<div class="q-accueil"><p>Par exemple :</p>${EXEMPLES.map(([i, t]) => `<button data-exemple="${esc(t)}">${ic(i, 22, '#2F6B4F', 2.2)}<span>${esc(t)}</span></button>`).join('')}</div>`;
+}
+function ouvrirQuestion() {
+  const d = fenetreQuestion();
+  if (d.open) return;
+  if (S.dem.fermee && Date.now() - S.dem.fermee > 600000 && !S.dem.attente) viderFil();   // tablette partagée : on repart de zéro
+  d.showModal();
+  history.pushState({ question: true }, '');       // le bouton « retour » du téléphone ferme la fenêtre
+  $('#question').focus();
+}
+function fermerQuestion() {
+  if (history.state?.question) history.back(); else $('#q-fenetre')?.close();
+}
+window.addEventListener('popstate', () => { const d = $('#q-fenetre'); if (d?.open) d.close(); });
+
+function htmlReponse(R) {
+  const urgent = R.genre === 'urgence';
+  const liens = (R.liens || []).map(l => `<a class="bouton" href="#/${l.genre === 'depannage' ? 'depannage' : 'guide'}/${encodeURIComponent(l.id)}">${ic('guide', 18, '#8A6A00', 2.2)}${esc(l.titre)}</a>`).join('');
   const appels = urgent ? `<a class="bouton rouge" href="tel:112">${ic('tel', 20)}Appeler le 112</a>` : '';
-  return `<section class="question" aria-labelledby="t-question"><h2 id="t-question"><label for="question">Une question sur la maison ?</label></h2>
-    <form id="f-question"><input id="question" type="text" maxlength="400" autocomplete="off" enterkeyhint="send" placeholder="Écrivez ou dictez…" value="${esc(D.q)}"${D.attente ? ' readonly' : ''}>
-      <button class="envoyer" aria-label="Envoyer la question"${D.attente ? ' disabled' : ''}>${ic('envoyer', 24, 'currentColor', 2.6)}</button></form>
-    ${D.attente ? '<p class="reponse attente">Je cherche la réponse…</p>' : ''}
-    ${R && !D.attente ? `<div class="reponse${urgent ? ' urgente' : ''}"><p>${esc(R.texte)}</p>${(R.faits || []).length ? `<ul class="faits">${R.faits.map(f => `<li>${ic('valide', 18, '#2F6B4F', 3)}<span>${esc(f)}</span></li>`).join('')}</ul>` : ''}
-      ${(R.confirmer || []).length ? `<div class="a-confirmer"><b>${R.confirmer.map(esc).join('<br>')}</b><div class="boutons"><button class="bouton" data-dem="annuler">Annuler</button><button class="bouton ok" data-dem="confirmer">Confirmer</button></div></div>` : ''}
-      ${appels || liens ? `<div class="boutons">${appels}${liens}</div>` : ''}
-      <button class="lien" data-dem="${urgent ? 'pas-urgent' : 'effacer'}">${urgent ? 'Ce n’est pas une urgence : poser la question' : 'Effacer'}</button></div>` : ''}
-    <p class="mention">${R || D.attente ? '' : 'Pour dicter, touchez le micro de votre clavier. '}Réponses rédigées par une IA en ligne (Mistral), qui peut se tromper. N’écrivez rien de personnel.</p></section>`;
+  return `<p>${esc(R.texte)}</p>
+    ${(R.faits || []).length ? `<ul class="faits">${R.faits.map(f => `<li>${ic('valide', 18, '#2F6B4F', 3)}<span>${esc(f)}</span></li>`).join('')}</ul>` : ''}
+    ${(R.confirmer || []).length ? `<div class="a-confirmer"><b>${R.confirmer.map(esc).join('<br>')}</b><div class="boutons"><button class="bouton" data-dem="annuler">Annuler</button><button class="bouton ok" data-dem="confirmer">Confirmer</button></div></div>` : ''}
+    ${appels || liens ? `<div class="boutons">${appels}${liens}</div>` : ''}
+    ${urgent ? '<button class="lien" data-dem="pas-urgent">Ce n’est pas une urgence : poser la question</button>' : ''}`;
 }
-async function poser(pasUrgent = false, choix = null) {
-  const D = S.dem;
-  if ((!D.q.trim() && !choix) || D.attente) return;
-  document.activeElement?.blur();
-  D.attente = true; rendre(false);
+async function poser(question, options = {}) {
+  const D = S.dem, fil = $('.q-fil');
+  question = question.trim();
+  if ((!question && !options.confirmer && !options.annuler) || D.attente) return;
+  D.attente = true;
+  if (question) D.question = question;
+  fil.querySelector('.q-accueil')?.remove();
+  // Seule la dernière réponse garde ses boutons de confirmation
+  fil.querySelectorAll('.a-confirmer .boutons, .lien').forEach(x => x.remove());
+  if (question && !options.pas_urgent) fil.insertAdjacentHTML('beforeend', `<p class="q-moi">${esc(question)}</p>`);
+  const bulle = document.createElement('div');
+  bulle.className = 'reponse attente'; bulle.innerHTML = '<span class="points" aria-label="Je cherche la réponse"><i></i><i></i><i></i></span>';
+  fil.appendChild(bulle);
+  $('#question').value = ''; $('#question').blur(); $('.envoyer').disabled = true;
+  fil.scrollTop = fil.scrollHeight;
+  let R;
   try {
-    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 40000);
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 45000);
     const r = await fetch('/api/demander', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question: D.q, suite: D.suite, pas_urgent: pasUrgent, ...(choix && { [choix]: true }) }) }).finally(() => clearTimeout(t));
+      body: JSON.stringify({ question, suite: D.suite, ...options }) }).finally(() => clearTimeout(t));
     const d = await r.json();
-    D.rep = d.ok ? d : { genre: 'repli', texte: d.message || 'La question n’a pas pu être traitée.' };
+    R = d.ok ? d : { genre: 'repli', texte: d.message || 'La question n’a pas pu être traitée.' };
     D.suite = d.suite || D.suite;
-    if (d.faits?.length) rafraichir();
   } catch (e) {
-    D.rep = { genre: 'repli', texte: 'Le portail ne répond pas. Vérifiez que votre téléphone est sur le WiFi de la maison, puis réessayez.' };
+    R = { genre: 'repli', texte: 'Le portail ne répond pas. Vérifiez que votre téléphone est sur le WiFi de la maison, puis réessayez.' };
   }
-  D.attente = false;
-  $('#annonce').textContent = [D.rep.texte, ...(D.rep.confirmer || [])].join(' ');
-  rendre(false);
+  D.attente = false; $('.envoyer').disabled = false;
+  bulle.className = 'reponse' + (R.genre === 'urgence' ? ' urgente' : ''); bulle.innerHTML = htmlReponse(R);
+  // On montre le début de la réponse, avec la question juste au-dessus
+  const debut = bulle.previousElementSibling?.classList.contains('q-moi') ? bulle.previousElementSibling : bulle;
+  fil.scrollTop = debut.offsetTop - fil.offsetTop - 12;
+  if (R.faits?.length) rafraichir();
 }
-document.addEventListener('submit', e => { if (e.target.id === 'f-question') { e.preventDefault(); poser(); } });
-document.addEventListener('input', e => { if (e.target.id === 'question') S.dem.q = e.target.value; });
+document.addEventListener('submit', e => { if (e.target.id === 'f-question') { e.preventDefault(); poser($('#question').value); } });
 document.addEventListener('click', e => {
+  const ex = e.target.closest('[data-exemple]');
+  if (ex) return poser(ex.dataset.exemple);
+  if (e.target.closest('#q-fenetre a[href^="#/"]')) return $('#q-fenetre').close();     // fiche du guide : la page change derrière
   const b = e.target.closest('[data-dem]');
   if (!b) return;
-  if (b.dataset.dem === 'pas-urgent') return poser(true);
-  if (['confirmer', 'annuler'].includes(b.dataset.dem)) return poser(false, b.dataset.dem);
-  S.dem = { q: '', rep: null, attente: false }; $('#annonce').textContent = ''; rendre(false);
+  const f = b.dataset.dem;
+  if (f === 'ouvrir') ouvrirQuestion();
+  else if (f === 'fermer') fermerQuestion();
+  else if (f === 'pas-urgent') poser(S.dem.question, { pas_urgent: true });
+  else poser('', { [f]: true });
 });
 
 // ------------------------------------------------------------------ accueil

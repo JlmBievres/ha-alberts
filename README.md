@@ -1,6 +1,6 @@
 # Applications Home Assistant - Les Alberts
 
-## Portail Les Alberts (0.20.0)
+## Portail Les Alberts (0.21.0)
 Portail voyageurs pour tablette murale et smartphone, sur le réseau local uniquement.
 
 Fonctions :
@@ -13,7 +13,7 @@ Fonctions :
 - **Températures** (0.10) : températures et humidités de toutes les pièces avec
   historique, à partir des statistiques de Home Assistant (sans InfluxDB).
 - **Énergie** : consommation Linky (Enedis) et chauffage électrique, en kWh et en € estimés.
-- **Une question sur la maison ?** (0.19) : question écrite ou dictée en haut de l'accueil, réponse en texte (voir plus bas).
+- **Une question sur la maison ?** (0.19) : bouton en haut de l'accueil, qui ouvre une fenêtre (0.21) : question écrite ou dictée, réponse en texte (voir plus bas).
 - **Panneau mural** (0.15) : page `/panneau` dédiée au NSPanel Pro (voir plus bas).
 - **Météo**, **guide** de la maison, **état des prises** (lecture seule).
 
