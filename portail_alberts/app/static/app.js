@@ -233,27 +233,30 @@ function zoneQuestion() {
     <form id="f-question"><input id="question" type="text" maxlength="400" autocomplete="off" enterkeyhint="send" placeholder="Écrivez ou dictez…" value="${esc(D.q)}"${D.attente ? ' readonly' : ''}>
       <button class="envoyer" aria-label="Envoyer la question"${D.attente ? ' disabled' : ''}>${ic('envoyer', 24, 'currentColor', 2.6)}</button></form>
     ${D.attente ? '<p class="reponse attente">Je cherche la réponse…</p>' : ''}
-    ${R && !D.attente ? `<div class="reponse${urgent ? ' urgente' : ''}"><p>${esc(R.texte)}</p>${appels || liens ? `<div class="boutons">${appels}${liens}</div>` : ''}
+    ${R && !D.attente ? `<div class="reponse${urgent ? ' urgente' : ''}"><p>${esc(R.texte)}</p>${(R.faits || []).length ? `<ul class="faits">${R.faits.map(f => `<li>${ic('valide', 18, '#2F6B4F', 3)}<span>${esc(f)}</span></li>`).join('')}</ul>` : ''}
+      ${(R.confirmer || []).length ? `<div class="a-confirmer"><b>${R.confirmer.map(esc).join('<br>')}</b><div class="boutons"><button class="bouton" data-dem="annuler">Annuler</button><button class="bouton ok" data-dem="confirmer">Confirmer</button></div></div>` : ''}
+      ${appels || liens ? `<div class="boutons">${appels}${liens}</div>` : ''}
       <button class="lien" data-dem="${urgent ? 'pas-urgent' : 'effacer'}">${urgent ? 'Ce n’est pas une urgence : poser la question' : 'Effacer'}</button></div>` : ''}
     <p class="mention">${R || D.attente ? '' : 'Pour dicter, touchez le micro de votre clavier. '}Réponses rédigées par une IA en ligne (Mistral), qui peut se tromper. N’écrivez rien de personnel.</p></section>`;
 }
-async function poser(pasUrgent = false) {
+async function poser(pasUrgent = false, choix = null) {
   const D = S.dem;
-  if (!D.q.trim() || D.attente) return;
+  if ((!D.q.trim() && !choix) || D.attente) return;
   document.activeElement?.blur();
   D.attente = true; rendre(false);
   try {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 40000);
     const r = await fetch('/api/demander', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question: D.q, suite: D.suite, pas_urgent: pasUrgent }) }).finally(() => clearTimeout(t));
+      body: JSON.stringify({ question: D.q, suite: D.suite, pas_urgent: pasUrgent, ...(choix && { [choix]: true }) }) }).finally(() => clearTimeout(t));
     const d = await r.json();
     D.rep = d.ok ? d : { genre: 'repli', texte: d.message || 'La question n’a pas pu être traitée.' };
     D.suite = d.suite || D.suite;
+    if (d.faits?.length) rafraichir();
   } catch (e) {
     D.rep = { genre: 'repli', texte: 'Le portail ne répond pas. Vérifiez que votre téléphone est sur le WiFi de la maison, puis réessayez.' };
   }
   D.attente = false;
-  $('#annonce').textContent = D.rep.texte;
+  $('#annonce').textContent = [D.rep.texte, ...(D.rep.confirmer || [])].join(' ');
   rendre(false);
 }
 document.addEventListener('submit', e => { if (e.target.id === 'f-question') { e.preventDefault(); poser(); } });
@@ -262,6 +265,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-dem]');
   if (!b) return;
   if (b.dataset.dem === 'pas-urgent') return poser(true);
+  if (['confirmer', 'annuler'].includes(b.dataset.dem)) return poser(false, b.dataset.dem);
   S.dem = { q: '', rep: null, attente: false }; $('#annonce').textContent = ''; rendre(false);
 });
 

@@ -1,5 +1,5 @@
 name: Portail Les Alberts
-version: "0.19.1"
+version: "0.20.0"
 slug: portail_alberts
 description: Portail voyageurs - pièces à jour (lumières, scènes Hue, chauffage), chauffage de la maison, météo, guide, prises, énergie (Linky), températures et humidités, questions en langage courant
 arch:
@@ -26,6 +26,7 @@ options:
   ia_modele: mistral-5-nano
   ia_region: eu
   ia_questions_par_jour: 100
+  ia_actions: true
 schema:
   guide_depot: str?
   guide_branche: str
@@ -36,3 +37,4 @@ schema:
   ia_modele: str?
   ia_region: list(eu|monde)?
   ia_questions_par_jour: int(1,1000)?
+  ia_actions: bool?

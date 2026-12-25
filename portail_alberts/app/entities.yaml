@@ -55,7 +55,7 @@ meteo:
 
 # Pièces. type : convecteur | poele | sans_chauffage | passage
 #   nature : groupe de l'accueil (vivre | chambre | bain | entree) ; absente = « Autres pièces »
-#   lampes : chaque lampe pilotable ; groupe : sous-titre (ex. « Coin TV ») ;
+#   lampes : chaque lampe pilotable ; alias : autres noms courants, pour les demandes en langage courant ; groupe : sous-titre (ex. « Coin TV ») ;
 #            alimentation : prise dont dépend la lampe (Hue : prise de la télévision)
 #   scenes : listes de scènes Home Assistant (4 au plus par liste)
 #   porte : capteur(s) d'ouverture ; infos : états affichés en lecture seule
@@ -72,7 +72,7 @@ pieces:
     porte: {nom: "Porte d’entrée haute", entite: [binary_sensor.ouverture_haut_ouverture, binary_sensor.ouverture_haut_ouverture_2]}
     lampes:
       - {id: plafonnier, nom: "Plafonnier Hue", note: "4 lampes", entite: light.sejour, alimentation: *hue}
-      - {id: entree, nom: "Lumière de l’entrée", entite: light.strip_entree_lumiere, a_part: true}   # bandeau Zigbee, hors ambiances Hue : sa propre ligne sur le panneau
+      - {id: entree, nom: "Lumière de l’entrée", alias: "strip, bandeau de l’entrée haute", entite: light.strip_entree_lumiere, a_part: true}   # bandeau Zigbee, hors ambiances Hue : sa propre ligne sur le panneau
     scenes:
       - titre: Scènes
         liste:
@@ -92,9 +92,9 @@ pieces:
       - {id: plafonnier, nom: "Plafonnier Hue", note: "4 lampes", entite: light.salon, alimentation: *hue}
       - {id: huego, nom: "Hue Go", entite: light.hue_go_1, alimentation: *hue}
       - {id: chevet_bar, nom: "Lampe chevet bar", entite: light.hue_ambiance_lamp_1, alimentation: *hue}
-      - {id: meuble, nom: "Bandeau du meuble", entite: light.hue_lightstrip_1, alimentation: *hue}
+      - {id: meuble, nom: "Bandeau du meuble", alias: "strip, ruban LED du meuble", entite: light.hue_lightstrip_1, alimentation: *hue}
       - {id: tv, nom: "TV", groupe: "Coin TV", entite: light.tv_2, alimentation: *hue}
-      - {id: bandeau_tv, nom: "Bandeau TV", groupe: "Coin TV", entite: light.hue_color_light_1, alimentation: *hue}
+      - {id: bandeau_tv, nom: "Bandeau TV", alias: "strip, ruban LED de la télé", groupe: "Coin TV", entite: light.hue_color_light_1, alimentation: *hue}
     scenes:
       - titre: Scènes
         liste:
@@ -171,7 +171,7 @@ pieces:
       - {id: lampe2, nom: "Entrée 1", entite: light.lampe_2_ch_refuge_light}
       - {id: lampe3, nom: "Entrée 2", entite: light.sourcing_creation_eb_e14_p45_rgbw_light}
       - {id: bandeau_lit, nom: "Lit double", entite: light.light_a11_light}
-      - {id: bureau, nom: "Bureau", entite: light.strip_bureau_light, alimentation: switch.prise_chauffe_eau_switch_3}
+      - {id: bureau, nom: "Bureau", alias: "strip, bandeau, ruban LED du bureau", entite: light.strip_bureau_light, alimentation: switch.prise_chauffe_eau_switch_3}
     conseils:
       - "Le sélecteur du radiateur doit rester sur la position pilotée."
       - "Deux poussoirs commandent aussi l’éclairage : près de la porte et au grand lit."

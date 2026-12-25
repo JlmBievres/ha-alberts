@@ -587,3 +587,9 @@ a.tuile-t:hover{border-color:var(--bleu)}
 .bouton.rouge{background:var(--rouge);border-color:var(--rouge);color:#fff}
 .reponse .lien{border:0;background:none;padding:10px 0;min-height:44px;font-size:15px;font-weight:700;text-decoration:underline;text-align:left}
 .question .mention{font-size:13px;color:var(--doux)}
+.faits{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:15px;font-weight:700;color:#1D4A36}
+.faits li{display:flex;gap:8px;align-items:center}
+.faits svg{flex:0 0 auto}
+.a-confirmer{border:2px solid var(--ok);border-radius:10px;background:#fff;padding:14px;display:flex;flex-direction:column;gap:12px;align-self:stretch;max-width:520px}
+.a-confirmer .bouton{flex:1;min-height:50px;font-size:17px}
+.bouton.ok{background:var(--ok);border-color:var(--ok);color:#fff}

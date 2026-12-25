@@ -1,6 +1,6 @@
 # Applications Home Assistant - Les Alberts
 
-## Portail Les Alberts (0.19.1)
+## Portail Les Alberts (0.20.0)
 Portail voyageurs pour tablette murale et smartphone, sur le réseau local uniquement.
 
 Fonctions :
@@ -36,6 +36,7 @@ Adresses (remplacer `<ip-ha>` par l'IP du Pi Home Assistant actif, ou par son al
 | `ia_modele` | modèle Mistral | `mistral-5-nano` |
 | `ia_region` | lieu de traitement : `eu` (Europe, +10 %) ou `monde` | `eu` |
 | `ia_questions_par_jour` | nombre maximal de questions par jour | `100` |
+| `ia_actions` | l'IA peut commander lumières, ambiances et chauffage | `true` |
 
 ### Installer (une seule fois)
 HA > Paramètres > Applications > Boutique > ⋮ > Dépôts > ajouter
@@ -75,7 +76,10 @@ Le guide contient des repères `{telephone_proprietaire}` remplacés à l'affich
   Les valeurs de `secrets.yaml` ne partent jamais : elle ne voit que les repères comme `{wifi_cle}`,
   remplacés sur le Pi après la réponse. Ne pas écrire de donnée sensible en clair dans `guide.yaml`.
 - Feu, fumée, malaise, fuite d'eau : consigne fixe, sans IA (`URGENCES`).
-- Aucune commande : l'IA explique où agir. Sans Internet ou au-delà du plafond : renvoi vers les fiches du guide.
+- Actions (0.20) : lumières et ambiances tout de suite ; chauffage et « tout éteindre » après confirmation (bouton, ou « oui »,
+  valable 3 minutes). L'IA choisit dans des listes tirées d'`entities.yaml`, puis tout passe par `maison.action`.
+  Poêles, eau chaude, prises, WiFi et ventilation ne sont jamais commandés. `alias` d'une lampe : ses autres noms courants.
+- Sans Internet ou au-delà du plafond : renvoi vers les fiches du guide.
 - Les questions ne sont ni enregistrées ni écrites dans le journal. `/sante` > `assistant` : modèle, nombre du jour, dernière erreur.
 - La clé se saisit dans Configuration, jamais dans un dépôt. Fixer aussi un plafond de dépense chez Mistral.
 
