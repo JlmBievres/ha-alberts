@@ -214,8 +214,17 @@ def _texte(contenu):
     return contenu or ""
 
 
+class Refus(Exception):
+    """Refus de Mistral, avec son code et son message : lisibles dans /sante."""
+
+    def __init__(self, code, detail):
+        super().__init__(detail)
+        self.code, self.detail = code, detail
+
+
 def _appel(R, messages):
-    corps = {"model": R["modele"], "messages": messages, "max_tokens": 3000, "temperature": 0.2, "reasoning_effort": "low"}
+    # Pas de « temperature » : les modèles Mistral 5 la refusent (erreur 400, code 3051)
+    corps = {"model": R["modele"], "messages": messages, "max_tokens": 3000, "reasoning_effort": "low"}
     fin = time.time() + DELAI_S
     while True:
         req = urllib.request.Request(ADRESSES[R["region"]], data=json.dumps(corps).encode(), method="POST",
@@ -230,7 +239,12 @@ def _appel(R, messages):
             if exc.code in (400, 422) and "reasoning_effort" in corps:      # réglage refusé par un autre modèle
                 del corps["reasoning_effort"]
                 continue
-            raise
+            try:
+                d = json.loads(exc.read(4000))
+                detail = d.get("message") or d.get("detail") or ""
+            except Exception:
+                detail = ""
+            raise Refus(exc.code, " ".join(str(detail).split())[:200]) from None
 
 
 PANNES = {401: "clé API refusée", 402: "crédit épuisé ou plafond de dépense atteint", 403: "accès refusé", 404: "modèle introuvable", 429: "trop de demandes"}
@@ -248,9 +262,14 @@ def _demo(question):
 VIDES = set("avec dans pour comment quoi faire est-ce cette sont mais plus fait faut dois peut puis elle nous vous quel quelle quand".split())
 
 
+VOISINS = [(r"\bpar(s|t|tir|tons|tez)\b|quitt", "depart"), (r"\bfroid|chauff", "poele"), (r"\bfroid|chauff", "radiat"),
+           (r"lumiere|lampe|strip|bandeau", "lumier"), (r"internet|reseau|mot de passe", "wifi"), (r"electricite|disjonct", "couran")]
+
+
 def chercher(question, g, n=3):
     """Fiches et dépannages qui partagent le plus de mots avec la question."""
     mots = {m[:6] for m in re.findall(r"[a-z]{4,}", _simple(question)) if m not in VIDES}
+    mots |= {mot for motif, mot in VOISINS if re.search(motif, _simple(question))}
     notes = []
     for genre, liste in (("depannage", g.get("depannages") or []), ("fiche", fiches(g).values())):
         for f in liste:
@@ -300,6 +319,8 @@ def demander(CFG, q):
     except Exception as exc:
         code = getattr(exc, "code", None)
         ETAT["erreur"] = f"{PANNES.get(code, 'erreur ' + str(code) if code else 'injoignable (' + type(exc).__name__ + ')')}, {guide._heure_locale()}"
+        if getattr(exc, "detail", ""):
+            ETAT["erreur"] += " : " + masquer(exc.detail, S)
         print(f"Assistant indisponible : {ETAT['erreur']}", flush=True)
         return repli("L’assistant ne répond pas pour le moment. Le guide marche quand même.")
     finally:
