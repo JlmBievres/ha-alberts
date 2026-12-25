@@ -14,13 +14,14 @@ from urllib.parse import parse_qs, urlparse
 
 import yaml
 
+import demander
 import guide
 import ha
 import maison
 import energie
 import temperatures
 
-VERSION = "0.18.3"
+VERSION = "0.19.0"
 ICI = Path(__file__).parent
 STATIC = ICI / "static"
 maison.DEMO = os.environ.get("DEMO") == "1"
@@ -102,7 +103,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._envoyer(503, {"erreur": "La maison ne répond pas encore."})
             d = maison.analyser(CFG)
             d.update(version=VERSION, horodatage=maison.CACHE["horodatage"], a_jour=frais,
-                     energie_hier=energie.resume_accueil(CFG))
+                     energie_hier=energie.resume_accueil(CFG), demander=demander.actif())
             return self._envoyer(200, d)
         if chemin == "/api/prises":
             _etats_frais()
@@ -137,6 +138,7 @@ class Handler(BaseHTTPRequestHandler):
                 "entites_absentes": [e for e in ids if e not in maison.CACHE["etats"]],
                 "entites_indisponibles": [e for e in ids if maison.etat(e) == "unavailable"],
                 "guide": (guide.charger() and None) or dict(guide.ETAT),
+                "assistant": demander.sante(),
                 "linky": (lambda i: i and i[:6] + "…" + i[-4:])(energie.statistique_linky()),
                 "conso24": {"compteurs_lus": sum(1 for v in maison.CONSO24["valeurs"].values() if v is not None),
                             "erreur": maison.CONSO24["erreur"]}})
@@ -151,8 +153,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._envoyer(503, {"erreur": "Donnée indisponible pour le moment."})
 
     def do_POST(self):
-        if urlparse(self.path).path != "/api/action":
+        chemin = urlparse(self.path).path
+        if chemin not in ("/api/action", "/api/demander"):
             return self._envoyer(404, {"erreur": "introuvable"})
+        # JSON exigé : une page d'un autre site ne peut pas dépenser le quota de questions
+        if chemin == "/api/demander" and not (self.headers.get("Content-Type") or "").startswith("application/json"):
+            return self._envoyer(415, {"ok": False, "message": "Requête invalide"})
         try:
             n = int(self.headers.get("Content-Length", 0) or 0)
             if n > 4096:
@@ -165,6 +171,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._envoyer(400, {"ok": False, "message": "Requête invalide"})
         if not maison.CACHE["etats"]:
             maison.lire_etats()
+        if chemin == "/api/demander":
+            try:
+                return self._envoyer(*demander.demander(CFG, q))
+            except Exception as exc:
+                print(f"Question impossible : {type(exc).__name__}", flush=True)
+                return self._envoyer(500, {"ok": False, "message": "La question n’a pas pu être traitée."})
         code, r = maison.action(CFG, q)
         if not maison.CACHE["direct"]:
             maison.CACHE["horodatage"] = 0      # sans connexion directe : relire à la prochaine demande

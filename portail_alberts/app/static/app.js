@@ -55,6 +55,7 @@ const P = {
   outil: 'M14.700 6.300a4.500 4.500 0 0 0-5.900 5.700L3.500 17.300a2.200 2.200 0 0 0 3.200 3.200l5.300-5.300a4.500 4.500 0 0 0 5.700-5.900l-2.900 2.900-2.900-.700-.700-2.900z',
   pause: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM10 9v6M14 9v6',
   feu: 'M12 3c.8 3.2 5 5.4 5 10.2A5 5 0 0 1 7 13.2c0-2 1-3.2 2-4.2.2 1.5 1 2.3 1.8 2.5C11.4 8.8 10.8 6 12 3z',
+  envoyer: 'M12 19V5M6 11l6-6 6 6',
   info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5M12 8h.01',
 };
 const ic = (n, t = 22, c = 'currentColor', w = 2) =>
@@ -180,6 +181,8 @@ const STATIQUES = new Set(['energie', 'guide', 'depannage', 'meteo', 'temperatur
 async function rendre(nouvelle = true, force = false) {
   const { r, a, b } = route();
   if (!nouvelle && !force && STATIQUES.has(r)) return;
+  // On ne redessine pas pendant la saisie ou la dictée : le clavier se fermerait et le texte serait perdu
+  if (!nouvelle && document.activeElement?.id === 'question') return;
   menu(r);
   const v = VUES[r] || accueil;
   if (!S.etat && !STATIQUES.has(r)) {
@@ -217,6 +220,51 @@ function inter(on, label, a, taille = '') {
   return `<button class="inter${taille}" aria-label="${esc(label)}" aria-pressed="${on}" data-a='${attrJ(a)}'></button>`;
 }
 
+// ------------------------------------------------------------------ une question sur la maison ?
+// Une zone de texte, la réponse dessous. La dictée se fait avec le micro du clavier du téléphone.
+S.dem = { q: '', rep: null, attente: false };
+function zoneQuestion() {
+  if (!S.etat.demander) return '';
+  const D = S.dem, R = D.rep;
+  const liens = (R?.liens || []).map(l => `<a class="bouton" href="#/${l.genre === 'depannage' ? 'depannage' : 'guide'}/${encodeURIComponent(l.id)}">${esc(l.titre)}</a>`).join('');
+  const urgent = R?.genre === 'urgence';
+  const appels = urgent ? `<a class="bouton rouge" href="tel:112">${ic('tel', 20)}Appeler le 112</a>` : '';
+  return `<section class="question" aria-labelledby="t-question"><h2 id="t-question"><label for="question">Une question sur la maison ?</label></h2>
+    <form id="f-question"><input id="question" type="text" maxlength="400" autocomplete="off" enterkeyhint="send" placeholder="Écrivez ou dictez…" value="${esc(D.q)}"${D.attente ? ' readonly' : ''}>
+      <button class="envoyer" aria-label="Envoyer la question"${D.attente ? ' disabled' : ''}>${ic('envoyer', 24, 'currentColor', 2.6)}</button></form>
+    ${D.attente ? '<p class="reponse attente">Je cherche la réponse…</p>' : ''}
+    ${R && !D.attente ? `<div class="reponse${urgent ? ' urgente' : ''}"><p>${esc(R.texte)}</p>${appels || liens ? `<div class="boutons">${appels}${liens}</div>` : ''}
+      <button class="lien" data-dem="${urgent ? 'pas-urgent' : 'effacer'}">${urgent ? 'Ce n’est pas une urgence : poser la question' : 'Effacer'}</button></div>` : ''}
+    <p class="mention">${R || D.attente ? '' : 'Pour dicter, touchez le micro de votre clavier. '}Réponses rédigées par une IA en ligne (Mistral), qui peut se tromper. N’écrivez rien de personnel.</p></section>`;
+}
+async function poser(pasUrgent = false) {
+  const D = S.dem;
+  if (!D.q.trim() || D.attente) return;
+  document.activeElement?.blur();
+  D.attente = true; rendre(false);
+  try {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 40000);
+    const r = await fetch('/api/demander', { method: 'POST', signal: ctl.signal, headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: D.q, suite: D.suite, pas_urgent: pasUrgent }) }).finally(() => clearTimeout(t));
+    const d = await r.json();
+    D.rep = d.ok ? d : { genre: 'repli', texte: d.message || 'La question n’a pas pu être traitée.' };
+    D.suite = d.suite || D.suite;
+  } catch (e) {
+    D.rep = { genre: 'repli', texte: 'Le portail ne répond pas. Vérifiez que votre téléphone est sur le WiFi de la maison, puis réessayez.' };
+  }
+  D.attente = false;
+  $('#annonce').textContent = D.rep.texte;
+  rendre(false);
+}
+document.addEventListener('submit', e => { if (e.target.id === 'f-question') { e.preventDefault(); poser(); } });
+document.addEventListener('input', e => { if (e.target.id === 'question') S.dem.q = e.target.value; });
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-dem]');
+  if (!b) return;
+  if (b.dataset.dem === 'pas-urgent') return poser(true);
+  S.dem = { q: '', rep: null, attente: false }; $('#annonce').textContent = ''; rendre(false);
+});
+
 // ------------------------------------------------------------------ accueil
 function bandeVeille() {
   return `<div class="veille-info" role="status">${ic('info', 28, '#8A5A00', 2.4)}<span><b>Maison en veille</b>Prises coupées : les lampes Hue et les bandeaux sont indisponibles. Radiateurs à l’arrêt, hors-gel automatique sous 5 °C.</span></div>`;
@@ -233,7 +281,7 @@ function accueil() {
   const dehors = `Dehors ${x.t ? esc(x.t) + ' °C' : '—'}${x.h ? ' · ' + esc(x.h) : ''}<br>${x.gel ? `risque de gel ${x.gel} %` : esc((x.condition || '').toLowerCase())}`;
   return `<header class="bandeau grand"><div><span class="sur">Montgenèvre · Hautes-Alpes</span><h1>Bienvenue aux Alberts</h1></div>
     <span class="droite" style="text-shadow:0 1px 2px rgba(0,0,0,.25)">${dehors}</span></header>
-    ${chauffageMaison()}${etatMaison()}${E.veille ? bandeVeille() : ''}
+    ${zoneQuestion()}${chauffageMaison()}${etatMaison()}${E.veille ? bandeVeille() : ''}
     ${piecesParNature(E.pieces)}`;
 }
 // Accueil : pièces regroupées par nature (champ « nature » d'entities.yaml), un pictogramme et une nuance par groupe

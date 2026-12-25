@@ -571,3 +571,19 @@ a.tuile-t:hover{border-color:var(--bleu)}
 .nature .piece{border-color:var(--nt);padding:13px 12px}
 @media (max-width:1180px){.nature{grid-column:1/-1}.nat-cartes{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:899px){.natures{gap:12px}.nat-cartes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ---------- une question sur la maison ? */
+.question{background:#fff;border:1px solid #D3DCE3;border-radius:12px;box-shadow:0 1px 3px rgba(34,48,58,.07);padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.question h2{font-size:19px;font-weight:800}
+.question form{display:flex;gap:8px;margin:0}
+.question input{flex:1;min-width:0;height:54px;border:2px solid #6B7A88;border-radius:10px;padding:0 14px;font-size:17px;background:#fff}
+.question input::placeholder{color:#56656F;opacity:1}
+.question .envoyer{width:54px;height:54px;flex:0 0 54px;border:0;border-radius:10px;background:var(--ok);color:#fff;display:flex;align-items:center;justify-content:center}
+.question .envoyer:disabled{opacity:.5}
+.reponse{background:var(--fond);border-radius:10px;padding:14px 16px;font-size:17px;line-height:1.5;display:flex;flex-direction:column;align-items:flex-start;gap:12px;max-width:820px}
+.reponse p{white-space:pre-line;overflow-wrap:anywhere}
+.reponse .bouton{white-space:normal}
+.reponse.urgente{background:#FBE9E7;color:#5F120C;font-weight:700}
+.bouton.rouge{background:var(--rouge);border-color:var(--rouge);color:#fff}
+.reponse .lien{border:0;background:none;padding:10px 0;min-height:44px;font-size:15px;font-weight:700;text-decoration:underline;text-align:left}
+.question .mention{font-size:13px;color:var(--doux)}

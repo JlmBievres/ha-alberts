@@ -1,6 +1,6 @@
 # Applications Home Assistant - Les Alberts
 
-## Portail Les Alberts (0.18.3)
+## Portail Les Alberts (0.19.0)
 Portail voyageurs pour tablette murale et smartphone, sur le réseau local uniquement.
 
 Fonctions :
@@ -13,6 +13,7 @@ Fonctions :
 - **Températures** (0.10) : températures et humidités de toutes les pièces avec
   historique, à partir des statistiques de Home Assistant (sans InfluxDB).
 - **Énergie** : consommation Linky (Enedis) et chauffage électrique, en kWh et en € estimés.
+- **Une question sur la maison ?** (0.19) : question écrite ou dictée en haut de l'accueil, réponse en texte (voir plus bas).
 - **Panneau mural** (0.15) : page `/panneau` dédiée au NSPanel Pro (voir plus bas).
 - **Météo**, **guide** de la maison, **état des prises** (lecture seule).
 
@@ -31,6 +32,10 @@ Adresses (remplacer `<ip-ha>` par l'IP du Pi Home Assistant actif, ou par son al
 | `guide_heure` | heure de la mise à jour nocturne du guide (0-23) | `4` |
 | `linky_statistique` | statistique Linky à utiliser ; vide = détection automatique | vide |
 | `prix_kwh` | prix du kWh pour les estimations en € | `0.237` |
+| `ia_cle_api` | clé API Mistral ; vide = zone de question masquée | vide |
+| `ia_modele` | modèle Mistral | `mistral-5-nano` |
+| `ia_region` | lieu de traitement : `eu` (Europe, +10 %) ou `monde` | `eu` |
+| `ia_questions_par_jour` | nombre maximal de questions par jour | `100` |
 
 ### Installer (une seule fois)
 HA > Paramètres > Applications > Boutique > ⋮ > Dépôts > ajouter
@@ -64,6 +69,15 @@ Le guide n'est PAS dans ce dépôt public. Il vit dans un dépôt GitHub privé
 Informations sensibles (téléphones, WiFi...) : uniquement dans
 `/addon_configs/<id>_portail_alberts/secrets.yaml`, jamais dans un dépôt.
 Le guide contient des repères `{telephone_proprietaire}` remplacés à l'affichage.
+
+### Une question sur la maison ? (`app/demander.py`)
+- L'IA reçoit le guide, l'état utile de la maison (températures, chauffage, lumières, portes) et la question.
+  Les valeurs de `secrets.yaml` ne partent jamais : elle ne voit que les repères comme `{wifi_cle}`,
+  remplacés sur le Pi après la réponse. Ne pas écrire de donnée sensible en clair dans `guide.yaml`.
+- Feu, fumée, malaise, fuite d'eau : consigne fixe, sans IA (`URGENCES`).
+- Aucune commande : l'IA explique où agir. Sans Internet ou au-delà du plafond : renvoi vers les fiches du guide.
+- Les questions ne sont ni enregistrées ni écrites dans le journal. `/sante` > `assistant` : modèle, nombre du jour, dernière erreur.
+- La clé se saisit dans Configuration, jamais dans un dépôt. Fixer aussi un plafond de dépense chez Mistral.
 
 ### Panneau mural (NSPanel Pro 120)
 Page dédiée : `http://<ip-ha>/panneau` (`?piece=<id>` change la pièce d'accueil), à ouvrir par l'adresse IP
